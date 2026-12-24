@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import '../../theme/app_color.dart';
+import '../../theme/app_spacing.dart';
+import '../app_icon.dart';
+import '../layout/container_format.dart';
+
+class NavItem {
+  final String label;
+  final IconData icon;
+  const NavItem({required this.label, required this.icon});
+}
+
+// Barra inferior flotante en cápsula glass con indicador activo deslizante
+class BottomBarFormat extends StatelessWidget {
+  final List<NavItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onChanged;
+
+  const BottomBarFormat({
+    super.key,
+    required this.items,
+    required this.currentIndex,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.sm,
+          0,
+          AppSpacing.sm,
+          AppSpacing.sm,
+        ),
+        child: RepaintBoundary(
+          child: ClipRRect(
+            borderRadius: AppSpacing.borderPill,
+            child: GlassSurface(
+              height: 62,
+              padding: const EdgeInsets.all(4),
+              borderRadius: AppSpacing.borderPill,
+              child: LayoutBuilder(
+                builder: (ctx, constraints) {
+                  final itemWidth = constraints.maxWidth / items.length;
+                  final isCompact = items.length >= 4;
+                  return Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                        left: currentIndex * itemWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: itemWidth,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColor.navActiveBg(ctx),
+                            borderRadius: AppSpacing.borderPill,
+                            border: Border.all(
+                              color: AppColor.navActiveBorder(ctx),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (var i = 0; i < items.length; i++)
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: AppSpacing.borderPill,
+                                onTap: () => onChanged(i),
+                                child: Center(
+                                  child: isCompact
+                                      ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              items[i].icon,
+                                              size: 19,
+                                              color: i == currentIndex
+                                                  ? AppColor.navActiveFg(ctx)
+                                                  : ctx
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              items[i].label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: ctx.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontSize: 10.5,
+                                                    color: i == currentIndex
+                                                        ? AppColor.navActiveFg(
+                                                            ctx,
+                                                          )
+                                                        : ctx
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        )
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              items[i].icon,
+                                              size: 20,
+                                              color: i == currentIndex
+                                                  ? AppColor.navActiveFg(ctx)
+                                                  : ctx
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                            const SizedBox(
+                                              width: AppSpacing.xs,
+                                            ),
+                                            Flexible(
+                                              child: Text(
+                                                items[i].label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: ctx.textTheme.labelLarge
+                                                    ?.copyWith(
+                                                      fontSize: 13,
+                                                      color: i == currentIndex
+                                                          ? AppColor.navActiveFg(
+                                                              ctx,
+                                                            )
+                                                          : ctx
+                                                                .colorScheme
+                                                                .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
