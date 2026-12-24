@@ -1,0 +1,74 @@
+name: ventiux
+description: "Aplicación móvil de punto de venta, inventario, combos y control de jornadas."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  archive: ^4.7.1
+  equatable: ^3.0.0
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_image_compress: ^2.5.1
+  flutter_local_notifications: ^18.0.1
+  flutter_riverpod: ^3.5.0
+  freezed_annotation: ^3.1.0
+  hugeicons: ^0.0.11
+  image_cropper: ^14.1.0
+  image_picker: ^1.2.4
+  intl: ^0.20.3
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  sqflite: ^2.4.2+1
+  sqflite_common_ffi: ^2.4.0+3
+  timezone: ^0.10.0
+
+dependency_overrides:
+  archive: ^4.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Para cambiar el identificador de paquete de la app: dart run change_app_package_name:main com.ventiux.app
+  change_app_package_name: ^1.5.0
+  # Para cambiar el ícono de la app: dart run flutter_launcher_icons
+  flutter_launcher_icons: ^0.14.4
+  # Para cambiar el splash screen de la app: dart run flutter_native_splash:create
+  flutter_native_splash: ^2.4.7
+  freezed: ^4.0.3
+  build_runner: ^2.17.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/ventiux_light.png
+    - assets/ventiux_dark.png
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/ventiux_icon.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/ventiux_light.png"
+
+flutter_native_splash:
+  android: true
+  ios: true
+  web: false
+  color: "#F4F7F4"
+  color_dark: "#0C1811"
+  image: assets/ventiux_light.png
+  image_dark: assets/ventiux_dark.png
+  android_12:
+    color: "#F4F7F4"
+    color_dark: "#0C1811"
+    image: assets/ventiux_light.png
+    image_dark: assets/ventiux_dark.png
