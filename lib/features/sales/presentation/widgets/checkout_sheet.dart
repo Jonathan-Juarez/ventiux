@@ -1,0 +1,540 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/theme/app_color.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/app_validators.dart';
+import '../../../../core/widgets/app_icon.dart';
+import '../../../../core/widgets/controls/button_format.dart';
+import '../../../../core/widgets/controls/text_field_format.dart';
+import '../../../../core/widgets/display/status_indicator.dart';
+import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
+import '../../../../core/widgets/overlays/snack_bar_format.dart';
+import '../../../customers/presentation/providers/customer_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../settings/presentation/providers/settings_provider.dart';
+import '../providers/sale_riverpod.dart';
+import 'cash_change_calculator.dart';
+import 'sale_ticket_receipt_sheet.dart';
+import 'transfer_info_card.dart';
+
+// Hoja glass de confirmación de cobro con entrega y pago independientes (contado, abono o pendiente)
+class CheckoutSheet {
+  static Future<void> show({
+    required BuildContext context,
+    required NumberFormat currencyFormatter,
+    required VoidCallback onSaleCompleted,
+  }) {
+    final isOrder = ProviderScope.containerOf(context, listen: false).read(saleProvider).cartHasOutOfStock;
+    return BottomSheetFormat.show(
+      context: context,
+      title: isOrder ? 'Confirmar pedido' : 'Confirmar cobro',
+      builder: (_) => _CheckoutSheetBody(
+        currencyFormatter: currencyFormatter,
+        onSaleCompleted: onSaleCompleted,
+      ),
+    );
+  }
+}
+
+class _CheckoutSheetBody extends ConsumerStatefulWidget {
+  final NumberFormat currencyFormatter;
+  final VoidCallback onSaleCompleted;
+
+  const _CheckoutSheetBody({required this.currencyFormatter, required this.onSaleCompleted});
+
+  @override
+  ConsumerState<_CheckoutSheetBody> createState() => _CheckoutSheetBodyState();
+}
+
+class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
+  final _formKey = GlobalKey<FormState>();
+  final _customerController = TextEditingController();
+  final _customerFocusNode = FocusNode();
+  final _notesController = TextEditingController();
+  final _cashReceivedController = TextEditingController();
+  final _abonoController = TextEditingController();
+  String _paymentMethod = 'Efectivo';
+  String _status = 'Entregado';
+  String _paymentMode = 'Contado';
+  int? _selectedCustomerId;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _customerFocusNode.addListener(_onCustomerFocusChanged);
+    if (ref.read(saleProvider).cartHasOutOfStock) _status = 'Pedido';
+  }
+
+  void _onCustomerFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _customerFocusNode.removeListener(_onCustomerFocusChanged);
+    _customerFocusNode.dispose();
+    _customerController.dispose();
+    _notesController.dispose();
+    _cashReceivedController.dispose();
+    _abonoController.dispose();
+    super.dispose();
+  }
+
+  bool get _requiresCustomer => _status != 'Entregado' || _paymentMode != 'Contado';
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final saleState = ref.read(saleProvider);
+    final total = saleState.totalAmount;
+    final paidNow = switch (_paymentMode) {
+      'Pendiente' => 0.0,
+      'Abono' => double.tryParse(_abonoController.text.trim()) ?? 0.0,
+      _ => total,
+    };
+
+    setState(() => _isSubmitting = true);
+    final clientRaw = _customerController.text.trim();
+    final createdSale = await ref.read(saleProvider.notifier).completeSale(
+          customerId: _selectedCustomerId,
+          customerName: clientRaw.isEmpty ? 'Cliente general' : clientRaw,
+          paymentMethod: _paymentMode == 'Pendiente' ? 'Pendiente' : _paymentMethod,
+          status: _status,
+          initialPaidAmount: paidNow,
+          notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        );
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (createdSale != null) {
+      final rootContext = Navigator.of(context, rootNavigator: true).context;
+      final settings = ref.read(settingsProvider);
+      Navigator.pop(context);
+      widget.onSaleCompleted();
+      syncAppNotifications(ref);
+      if (rootContext.mounted) {
+        await SaleTicketReceiptSheet.show(
+          context: rootContext,
+          sale: createdSale,
+          currencyFormatter: widget.currencyFormatter,
+          businessName: settings.businessName,
+          businessLogoPath: settings.businessLogoPath,
+        );
+      }
+    } else {
+      final err = ref.read(saleProvider).errorMessage ?? 'No se pudo registrar el cobro.';
+      SnackBarFormat().show(context, err, isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saleState = ref.watch(saleProvider);
+    final items = saleState.cartItems.values.toList();
+    final total = saleState.totalAmount;
+    final abonoAmount = _paymentMode == 'Abono' ? (double.tryParse(_abonoController.text.trim()) ?? 0.0) : total;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Total a cobrar', style: context.textTheme.bodySmall),
+                  Text(
+                    widget.currencyFormatter.format(total),
+                    style: context.textTheme.headlineSmall?.copyWith(color: context.colorScheme.onSurface),
+                  ),
+                ],
+              ),
+              Text('${saleState.totalItemCount} artículos', style: context.textTheme.labelMedium),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 110),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => Divider(height: 10, color: AppColor.divider(context)),
+              itemBuilder: (ctx, i) {
+                final item = items[i];
+                final missing = item.quantity - item.maxStock;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.quantity}x ${item.productName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ctx.textTheme.bodySmall?.copyWith(color: ctx.colorScheme.onSurface),
+                          ),
+                          if (missing > 0)
+                            Text(
+                              item.maxStock <= 0 ? 'Sin stock' : 'Faltan $missing',
+                              style: ctx.textTheme.labelSmall?.copyWith(color: AppColor.orderDot(ctx)),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      widget.currencyFormatter.format(item.regularSubtotal),
+                      style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.onSurface),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (saleState.appliedCombos.isNotEmpty || saleState.appliedBundles.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Divider(height: 10, color: AppColor.divider(context)),
+            for (final combo in saleState.appliedCombos)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${combo.count > 1 ? "${combo.count}× " : ""}Combo ${combo.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.primary),
+                      ),
+                    ),
+                    Text(
+                      '-${widget.currencyFormatter.format(combo.savings)}',
+                      style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.primary),
+                    ),
+                  ],
+                ),
+              ),
+            for (final bundle in saleState.appliedBundles)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${bundle.count > 1 ? "${bundle.count}× " : ""}Paquete ${bundle.productName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.primary),
+                      ),
+                    ),
+                    Text(
+                      '-${widget.currencyFormatter.format(bundle.savings)}',
+                      style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.primary),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (saleState.discountAmount > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Descuento del evento (-${saleState.eventDiscountPercent.toStringAsFixed(saleState.eventDiscountPercent % 1 == 0 ? 0 : 1)}%)',
+                  style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.primary),
+                ),
+                Text(
+                  '-${widget.currencyFormatter.format(saleState.discountAmount)}',
+                  style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.primary),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Text(_requiresCustomer ? 'Cliente *' : 'Cliente (opcional)', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xxs),
+          Builder(
+            builder: (context) {
+              final customers = ref.watch(customerProvider);
+              final typed = _customerController.text.trim();
+              final query = typed.toLowerCase();
+              final matches = query.isEmpty
+                  ? customers
+                  : customers
+                      .where((c) => c.name.toLowerCase().contains(query) || (c.phone ?? '').contains(query))
+                      .toList();
+              final exactExists = typed.isEmpty || customers.any((c) => c.name.trim().toLowerCase() == query);
+              final showSuggestions = _customerFocusNode.hasFocus && (matches.isNotEmpty || !exactExists);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFieldFormat(
+                    controller: _customerController,
+                    focusNode: _customerFocusNode,
+                    decoration: InputDecoration(
+                      hintText: _requiresCustomer ? 'Nombre de quien aparta o queda a deber' : 'Cliente general',
+                      prefixIcon: const Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.user, size: 18)),
+                      suffixIcon: typed.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Limpiar cliente',
+                              icon: AppIcon(AppIcons.close, size: 16, color: context.colorScheme.onSurfaceVariant),
+                              onPressed: () => setState(() {
+                                _customerController.clear();
+                                _selectedCustomerId = null;
+                              }),
+                            )
+                          : null,
+                    ),
+                    onChanged: (_) => setState(() => _selectedCustomerId = null),
+                    validator: (val) => _requiresCustomer
+                        ? AppValidators.requiredText(val, 'Indica el nombre del cliente para llevar control del saldo')
+                        : null,
+                  ),
+                  if (showSuggestions) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 176),
+                      decoration: BoxDecoration(
+                        color: AppColor.tonalBg(context),
+                        borderRadius: AppSpacing.borderSmall,
+                        border: Border.all(color: AppColor.tonalBorder(context)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: [
+                          if (!exactExists)
+                            InkWell(
+                              onTap: () async {
+                                final created = await ref.read(customerProvider.notifier).createCustomer(name: typed);
+                                if (created != null && context.mounted) {
+                                  setState(() => _selectedCustomerId = created.id);
+                                  _customerFocusNode.unfocus();
+                                  SnackBarFormat().show(context, 'Cliente "${created.name}" guardado.');
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 10),
+                                child: Text(
+                                  '+ Guardar "$typed" como frecuente',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.primary),
+                                ),
+                              ),
+                            ),
+                          for (final c in matches)
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _customerController.text = c.name;
+                                  _selectedCustomerId = c.id;
+                                });
+                                _customerFocusNode.unfocus();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 10),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        c.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                    if (c.phone?.isNotEmpty == true)
+                                      Text(c.phone!, style: context.textTheme.bodySmall),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text('Entrega', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          if (saleState.cartHasOutOfStock) ...[
+            Row(
+              children: [
+                StatusIndicator(label: 'Pedido', dotColor: AppColor.orderDot(context)),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Supera el stock disponible. No se descontará inventario hasta entregarlo.',
+                    style: context.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: _OptionCard(
+                    selected: _status == 'Entregado',
+                    onTap: () => setState(() => _status = 'Entregado'),
+                    child: StatusIndicator(label: 'Entregado', dotColor: AppColor.activeDot(context)),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _OptionCard(
+                    selected: _status == 'Apartado',
+                    onTap: () => setState(() => _status = 'Apartado'),
+                    child: StatusIndicator(label: 'Apartado', dotColor: AppColor.pendingDot(context)),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Text('Pago', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Contado', label: Text('Contado')),
+              ButtonSegment(value: 'Abono', label: Text('Abono')),
+              ButtonSegment(value: 'Pendiente', label: Text('Pendiente')),
+            ],
+            selected: {_paymentMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (val) => setState(() => _paymentMode = val.first),
+          ),
+          if (_paymentMode == 'Abono') ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text('Monto que deja hoy (MXN) *', style: context.textTheme.labelMedium),
+            const SizedBox(height: AppSpacing.xxs),
+            TextFieldFormat(
+              controller: _abonoController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                hintText: 'Ej: 50.00',
+                prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.dollar, size: 18)),
+              ),
+              onChanged: (_) => setState(() {}),
+              validator: (val) {
+                final err = AppValidators.positiveNumber(
+                  val,
+                  requiredMessage: 'Ingresa un abono mayor a 0',
+                  message: 'Ingresa un abono mayor a 0',
+                );
+                if (err != null) return err;
+                return double.parse(val!.trim()) >= total ? 'Si paga todo, usa "Contado"' : null;
+              },
+            ),
+            if (abonoAmount > 0 && abonoAmount < total)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Saldo pendiente: ${widget.currencyFormatter.format(total - abonoAmount)}',
+                  style: context.textTheme.labelSmall?.copyWith(color: context.colorScheme.error),
+                ),
+              ),
+          ],
+          if (_paymentMode != 'Pendiente') ...[
+            const SizedBox(height: AppSpacing.md),
+            Text('Método de pago', style: context.textTheme.labelMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: ['Efectivo', 'Tarjeta', 'Transferencia'].map((method) {
+                final selected = _paymentMethod == method;
+                return ChoiceChip(
+                  label: Text(method),
+                  selected: selected,
+                  showCheckmark: false,
+                  selectedColor: context.colorScheme.onSurface,
+                  labelStyle: TextStyle(
+                    color: selected ? context.colorScheme.surface : context.colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                  backgroundColor: AppColor.tonalBg(context),
+                  side: BorderSide(color: AppColor.tonalBorder(context)),
+                  onSelected: (val) {
+                    if (val) setState(() => _paymentMethod = method);
+                  },
+                );
+              }).toList(),
+            ),
+            if (_paymentMethod == 'Efectivo') ...[
+              const SizedBox(height: AppSpacing.sm),
+              CashChangeCalculator(
+                total: abonoAmount,
+                controller: _cashReceivedController,
+                currencyFormatter: widget.currencyFormatter,
+              ),
+            ] else if (_paymentMethod == 'Transferencia') ...[
+              const SizedBox(height: AppSpacing.sm),
+              const TransferInfoCard(),
+            ],
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Text('Nota (opcional)', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xxs),
+          TextFieldFormat(
+            controller: _notesController,
+            decoration: const InputDecoration(
+              hintText: 'Ej: Para llevar, recoger a las 3 pm',
+              prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.note, size: 18)),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ButtonFormat(
+            label: saleState.cartHasOutOfStock
+                ? 'Registrar pedido'
+                : (_paymentMode == 'Pendiente' ? 'Registrar pendiente' : 'Completar cobro'),
+            icon: AppIcon(AppIcons.check, size: 18, color: context.colorScheme.surface),
+            isLoading: _isSubmitting,
+            isExpanded: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptionCard extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _OptionCard({required this.selected, required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: AppSpacing.borderSmall,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: selected ? AppColor.navActiveBg(context) : AppColor.tonalBg(context),
+          borderRadius: AppSpacing.borderSmall,
+          border: Border.all(color: selected ? AppColor.navActiveBorder(context) : AppColor.tonalBorder(context)),
+        ),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
