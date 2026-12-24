@@ -1,6 +1,30 @@
-# Ventiux
+<p align="center">
+  <img src="assets/ventiux_icon.png" width="96" alt="Ventiux" />
+</p>
 
-Aplicación móvil local para gestionar ventas por jornada, inventario de productos, combos y reportes en PDF desde un solo lugar, sin depender de conexión a internet ni de servidores externos.
+<h1 align="center">Ventiux</h1>
+
+<p align="center">
+  Aplicación móvil local para gestionar ventas por jornada, inventario de productos, combos y reportes en PDF sin depender de internet ni servidores externos.
+</p>
+
+## Descarga (Android)
+
+Descarga el archivo adecuado desde la [última versión publicada en GitHub Releases](https://github.com/Jonathan-Juarez/ventiux/releases/latest):
+
+| Archivo | Dispositivo recomendado |
+| :--- | :--- |
+| `app-arm64-v8a-release.apk` | **Android moderno (64 bits)** — recomendado para la mayoría |
+| `app-armeabi-v7a-release.apk` | **Android antiguo (32 bits)** |
+| `app-x86_64-release.apk` | **Emuladores o tablets x86** |
+
+> Si instalas por primera vez fuera de Play Store, Android te pedirá habilitar *Instalar apps desconocidas* para tu navegador o gestor de archivos.
+
+## Capturas de pantalla
+
+| Productos | Combos | Jornada | Ajustes |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/productos.jpg" width="200" alt="Productos" /> | <img src="docs/screenshots/combos.jpg" width="200" alt="Combos" /> | <img src="docs/screenshots/jornada.jpg" width="200" alt="Jornada" /> | <img src="docs/screenshots/ajustes.jpg" width="200" alt="Ajustes" /> |
 
 ## Qué hace
 
@@ -40,7 +64,7 @@ Aplicación móvil local para gestionar ventas por jornada, inventario de produc
 * Datos del negocio (nombre, logo y datos de transferencia) con autoguardado al escribir, reflejados en tickets, cobros y PDFs.
 * **Stock mínimo** global para el aviso previo de productos bajos al crear una nueva jornada.
 * Gestión de clientes frecuentes (nombre y teléfono opcional) con historial de compras y saldo pendiente por cliente.
-* Cambio de tema (`Sistema` / `Claro` / `Oscuro`) con transición circular y persistencia local.
+* Cambio de tema (`Sistema` / `Claro` / `Oscuro`) con transición circular y opción de **Efecto vidrio** (modo ligero desactivado por defecto para mayor fluidez en equipos antiguos), ambos con persistencia local.
 * Navegación adaptativa (barra inferior con deslizamiento horizontal entre secciones sin recargar en móvil, y barra lateral colapsable en pantalla ancha) con confirmación de doble toque para salir en pantallas raíz.
 * Exportación e importación de respaldo completo en archivo `.zip` (base de datos e imágenes).
-* Guía inicial deslizable de 5 pasos en el primer arranque, disponible en cualquier momento desde Ajustes.
+* Guía inicial interactiva de 6 pasos en el primer arranque, disponible en cualquier momento desde Ajustes.
