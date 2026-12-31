@@ -10,6 +10,8 @@ const _accountKey = 'settings_transfer_account';
 const _minStockKey = 'settings_default_min_stock';
 const _firstUsedKey = 'settings_first_used_at';
 const _lastBackupKey = 'settings_last_backup_at';
+const _cloudBackupFreqKey = 'settings_cloud_backup_freq_days';
+const _lastCloudBackupKey = 'settings_last_cloud_backup_at';
 
 // Persiste preferencias del vendedor en SharedPreferences
 class SettingsNotifier extends Notifier<AppSettings> {
@@ -30,6 +32,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       defaultMinStock: prefs.getInt(_minStockKey) ?? 5,
       firstUsedAt: DateTime.tryParse(prefs.getString(_firstUsedKey) ?? ''),
       lastBackupAt: DateTime.tryParse(prefs.getString(_lastBackupKey) ?? ''),
+      cloudBackupFrequencyDays: prefs.getInt(_cloudBackupFreqKey) ?? 1,
+      lastCloudBackupAt: DateTime.tryParse(prefs.getString(_lastCloudBackupKey) ?? ''),
     );
   }
 
@@ -48,7 +52,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
     if (updated.lastBackupAt != null) {
       await prefs.setString(_lastBackupKey, updated.lastBackupAt!.toIso8601String());
     }
+    await prefs.setInt(_cloudBackupFreqKey, updated.cloudBackupFrequencyDays);
+    if (updated.lastCloudBackupAt != null) {
+      await prefs.setString(_lastCloudBackupKey, updated.lastCloudBackupAt!.toIso8601String());
+    }
   }
+
+  Future<void> markCloudBackupDone(DateTime when) => save(state.copyWith(lastCloudBackupAt: when));
 
   Future<void> ensureFirstUsedRecorded() async {
     if (state.firstUsedAt != null) return;

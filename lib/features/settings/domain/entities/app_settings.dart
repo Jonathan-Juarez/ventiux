@@ -13,6 +13,8 @@ class AppSettings extends Equatable {
   final int defaultMinStock;
   final DateTime? firstUsedAt;
   final DateTime? lastBackupAt;
+  final int cloudBackupFrequencyDays;
+  final DateTime? lastCloudBackupAt;
 
   const AppSettings({
     this.businessName = '',
@@ -23,6 +25,8 @@ class AppSettings extends Equatable {
     this.defaultMinStock = 5,
     this.firstUsedAt,
     this.lastBackupAt,
+    this.cloudBackupFrequencyDays = 1,
+    this.lastCloudBackupAt,
   });
 
   DateTime? get backupReferenceDate => lastBackupAt ?? firstUsedAt;
@@ -37,6 +41,13 @@ class AppSettings extends Equatable {
   }
 
   bool get needsBackupReminder => needsBackupReminderAt(DateTime.now());
+
+  bool get needsCloudBackup {
+    if (cloudBackupFrequencyDays <= 0) return false;
+    final last = lastCloudBackupAt;
+    if (last == null) return true;
+    return DateTime.now().difference(last).inDays >= cloudBackupFrequencyDays;
+  }
 
   bool get hasTransferInfo =>
       transferAccount.trim().isNotEmpty || bankName.trim().isNotEmpty || accountHolder.trim().isNotEmpty;
@@ -59,6 +70,8 @@ class AppSettings extends Equatable {
     int? defaultMinStock,
     DateTime? firstUsedAt,
     DateTime? lastBackupAt,
+    int? cloudBackupFrequencyDays,
+    DateTime? lastCloudBackupAt,
   }) {
     return AppSettings(
       businessName: businessName ?? this.businessName,
@@ -69,6 +82,8 @@ class AppSettings extends Equatable {
       defaultMinStock: defaultMinStock ?? this.defaultMinStock,
       firstUsedAt: firstUsedAt ?? this.firstUsedAt,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+      cloudBackupFrequencyDays: cloudBackupFrequencyDays ?? this.cloudBackupFrequencyDays,
+      lastCloudBackupAt: lastCloudBackupAt ?? this.lastCloudBackupAt,
     );
   }
 
@@ -82,5 +97,7 @@ class AppSettings extends Equatable {
         defaultMinStock,
         firstUsedAt,
         lastBackupAt,
+        cloudBackupFrequencyDays,
+        lastCloudBackupAt,
       ];
 }

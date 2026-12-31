@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/database/backup_service.dart';
+import '../../../../core/services/cloud_backup_service.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -20,6 +21,7 @@ import '../../../../core/widgets/layout/scaffold_format.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
+import '../../../auth/presentation/providers/auth_subscription_provider.dart';
 import '../../../customers/presentation/providers/customer_provider.dart';
 import '../../../customers/presentation/widgets/customers_sheet.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
@@ -45,8 +47,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _minStockController = TextEditingController();
   Timer? _debounce;
   bool _initialized = false;
-  bool _isBackingUp = false;
+  String? _busyBackupAction;
   bool _showSavedHint = false;
+
+  bool get _isBackingUp => _busyBackupAction != null;
 
   @override
   void dispose() {
@@ -175,13 +179,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _exportBackup() async {
     final settings = ref.read(settingsProvider);
-    setState(() => _isBackingUp = true);
+    setState(() => _busyBackupAction = 'export');
     final result = await BackupService.exportBackup(
       businessName: settings.businessName,
       businessLogoPath: settings.businessLogoPath,
     );
     if (!mounted) return;
-    setState(() => _isBackingUp = false);
+    setState(() => _busyBackupAction = null);
     switch (result) {
       case Success(data: final path) when path != null:
         await ref.read(settingsProvider.notifier).markBackupDone();
@@ -195,6 +199,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _importBackup() async {
+    final isSubActive = ref.read(authSubscriptionProvider).subscription?.isActive == true;
+    if (!isSubActive) {
+      SnackBarFormat().show(
+        context,
+        'Importar respaldo se habilita con la membresía activa.',
+        isError: true,
+      );
+      return;
+    }
     final confirmed = await DialogFormat.confirm(
       context: context,
       title: 'Importar respaldo',
@@ -204,10 +217,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       isDanger: true,
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _isBackingUp = true);
+    setState(() => _busyBackupAction = 'import');
     final result = await BackupService.importBackup();
     if (!mounted) return;
-    setState(() => _isBackingUp = false);
+    setState(() => _busyBackupAction = null);
     switch (result) {
       case Success(data: final profile) when profile != null:
         final current = ref.read(settingsProvider);
@@ -231,6 +244,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await syncAppNotifications(ref);
         if (!mounted) return;
         SnackBarFormat().show(context, 'Respaldo restaurado correctamente.');
+      case Success():
+        break;
+      case Failure(:final message):
+        SnackBarFormat().show(context, message, isError: true);
+    }
+  }
+
+  Future<void> _uploadCloudBackup() async {
+    final settings = ref.read(settingsProvider);
+    setState(() => _busyBackupAction = 'cloud_upload');
+    final result = await CloudBackupService.uploadBackup(
+      businessName: settings.businessName,
+      businessLogoPath: settings.businessLogoPath,
+    );
+    if (!mounted) return;
+    setState(() => _busyBackupAction = null);
+    switch (result) {
+      case Success(:final data):
+        await ref.read(settingsProvider.notifier).markCloudBackupDone(data);
+        if (mounted) SnackBarFormat().show(context, 'Copia guardada en la nube.');
+      case Failure(:final message):
+        SnackBarFormat().show(context, message, isError: true);
+    }
+  }
+
+  Future<void> _restoreCloudBackup() async {
+    final confirmed = await DialogFormat.confirm(
+      context: context,
+      title: 'Restaurar desde la nube',
+      message: 'Se reemplazarán tus productos, fotos y ventas actuales con tu última copia en la nube.',
+      confirmLabel: 'Restaurar copia',
+      cancelLabel: 'Cancelar',
+      isDanger: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busyBackupAction = 'cloud_restore');
+    final result = await CloudBackupService.restoreFromCloud();
+    if (!mounted) return;
+    setState(() => _busyBackupAction = null);
+    switch (result) {
+      case Success(data: final profile) when profile != null:
+        final current = ref.read(settingsProvider);
+        final updated = current.copyWith(
+          businessName: (profile.businessName != null && profile.businessName!.isNotEmpty)
+              ? profile.businessName
+              : current.businessName,
+          businessLogoPath: (profile.businessLogoPath != null && profile.businessLogoPath!.isNotEmpty)
+              ? profile.businessLogoPath
+              : current.businessLogoPath,
+        );
+        if (updated != current) {
+          await ref.read(settingsProvider.notifier).save(updated);
+          _businessController.text = updated.businessName;
+        }
+        await ref.read(productProvider.notifier).loadProducts();
+        await ref.read(productProvider.notifier).loadCombos();
+        await ref.read(customerProvider.notifier).loadCustomers();
+        await ref.read(saleProvider.notifier).loadEvents();
+        await ref.read(saleProvider.notifier).loadSalesHistory();
+        await ref.read(settingsProvider.notifier).markCloudBackupDone(DateTime.now());
+        await syncAppNotifications(ref);
+        if (mounted) SnackBarFormat().show(context, 'Respaldo restaurado desde la nube.');
       case Success():
         break;
       case Failure(:final message):
@@ -508,7 +583,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(
                       child: ButtonFormat(
                         label: 'Exportar respaldo',
-                        isLoading: _isBackingUp,
+                        isLoading: _busyBackupAction == 'export',
                         onPressed: _isBackingUp ? null : _exportBackup,
                       ),
                     ),
@@ -517,7 +592,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       child: ButtonFormat(
                         label: 'Importar respaldo',
                         variant: ButtonFormatVariant.secondary,
+                        isLoading: _busyBackupAction == 'import',
                         onPressed: _isBackingUp ? null : _importBackup,
+                      ),
+                    ),
+                  ],
+                ),
+                Divider(height: AppSpacing.lg, color: AppColor.divider(context)),
+                Text('Respaldo automático en la nube', style: context.textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  settings.lastCloudBackupAt == null
+                      ? 'Guarda una copia privada ligada a tu cuenta de Google.'
+                      : 'Última copia en la nube: ${settings.lastCloudBackupAt!.day}/${settings.lastCloudBackupAt!.month}/${settings.lastCloudBackupAt!.year}',
+                  style: context.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    for (final (days, label) in [(0, 'Apagado'), (1, 'Diario'), (3, 'Cada 3 días'), (7, 'Semanal')])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: settings.cloudBackupFrequencyDays == days,
+                        showCheckmark: false,
+                        selectedColor: context.colorScheme.onSurface,
+                        labelStyle: TextStyle(
+                          color: settings.cloudBackupFrequencyDays == days
+                              ? context.colorScheme.surface
+                              : context.colorScheme.onSurface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        backgroundColor: AppColor.tonalBg(context),
+                        side: BorderSide(color: AppColor.tonalBorder(context)),
+                        onSelected: (v) {
+                          if (v) {
+                            ref.read(settingsProvider.notifier).save(
+                                  settings.copyWith(cloudBackupFrequencyDays: days),
+                                );
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ButtonFormat(
+                        label: 'Respaldar ahora',
+                        variant: ButtonFormatVariant.secondary,
+                        isLoading: _busyBackupAction == 'cloud_upload',
+                        onPressed: _isBackingUp ? null : _uploadCloudBackup,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: ButtonFormat(
+                        label: 'Restaurar nube',
+                        variant: ButtonFormatVariant.secondary,
+                        isLoading: _busyBackupAction == 'cloud_restore',
+                        onPressed: _isBackingUp ? null : _restoreCloudBackup,
                       ),
                     ),
                   ],
@@ -565,6 +701,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Icon(Icons.chevron_right_rounded, size: 22, color: context.colorScheme.onSurfaceVariant),
               ],
             ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Builder(
+            builder: (context) {
+              final auth = ref.watch(authSubscriptionProvider);
+              final sub = auth.subscription;
+              final statusLabel = sub == null
+                  ? 'Sin verificar'
+                  : sub.isActive
+                      ? 'Membresía activa · ${sub.daysRemaining} días'
+                      : sub.isTrialing
+                          ? 'Prueba gratis · ${sub.daysRemaining} días restantes'
+                          : 'Membresía inactiva';
+              return ContainerFormat(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Cuenta y membresía', style: context.textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.xxs),
+                    if (auth.email != null) Text(auth.email!, style: context.textTheme.bodySmall),
+                    Text(
+                      statusLabel,
+                      style: context.textTheme.labelMedium?.copyWith(
+                        color: sub?.isActive == true
+                            ? context.colorScheme.primary
+                            : context.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (sub?.isActive != true) ...[
+                      ButtonFormat(
+                        label: 'Activar membresía (\$60/mes)',
+                        isExpanded: true,
+                        onPressed: () async {
+                          final ok = await ref.read(authSubscriptionProvider.notifier).openStripeCheckout();
+                          if (!ok && context.mounted) {
+                            SnackBarFormat().show(context, 'No se pudo abrir el enlace de pago.', isError: true);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                    ButtonFormat(
+                      label: 'Cerrar sesión',
+                      variant: ButtonFormatVariant.secondary,
+                      isExpanded: true,
+                      onPressed: auth.isBusy ? null : () => ref.read(authSubscriptionProvider.notifier).signOut(),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),

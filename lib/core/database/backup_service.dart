@@ -22,7 +22,7 @@ class BackupService {
   static const _sqliteHeader = 'SQLite format 3\x00';
   static const _requiredTables = {'products', 'sales_events', 'sales', 'sale_items'};
 
-  static Future<Result<String?>> exportBackup({String businessName = '', String businessLogoPath = ''}) async {
+  static Future<Result<Uint8List>> buildBackupBytes({String businessName = '', String businessLogoPath = ''}) async {
     try {
       final dbPath = await DatabaseHelper.instance.databaseFilePath;
       final dbFile = File(dbPath);
@@ -55,6 +55,19 @@ class BackupService {
       }
 
       final zipBytes = await Isolate.run(() => Uint8List.fromList(ZipEncoder().encode(archive)));
+      return Success(zipBytes);
+    } catch (_) {
+      return const Failure('No se pudo preparar el respaldo.');
+    }
+  }
+
+  static Future<Result<String?>> exportBackup({String businessName = '', String businessLogoPath = ''}) async {
+    try {
+      final built = await buildBackupBytes(businessName: businessName, businessLogoPath: businessLogoPath);
+      final zipBytes = switch (built) {
+        Success(:final data) => data,
+        Failure(:final message) => throw Exception(message),
+      };
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
       final savedUri = await FilePicker.saveFile(
         dialogTitle: 'Guardar respaldo Ventiux',
@@ -84,6 +97,14 @@ class BackupService {
       if (filePath == null) return const Failure('No se pudo leer el archivo seleccionado.');
 
       final zipBytes = await File(filePath).readAsBytes();
+      return restoreBackupBytes(zipBytes);
+    } catch (_) {
+      return const Failure('No se pudo restaurar el respaldo. Verifica que el archivo ZIP sea válido.');
+    }
+  }
+
+  static Future<Result<RestoredBusinessProfile?>> restoreBackupBytes(Uint8List zipBytes) async {
+    try {
       final archive = await Isolate.run(() => ZipDecoder().decodeBytes(zipBytes));
       final dbEntry = archive.findFile(_dbEntryName);
       if (dbEntry == null || !dbEntry.isFile) {

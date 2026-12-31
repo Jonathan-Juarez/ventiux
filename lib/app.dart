@@ -4,7 +4,7 @@ import 'core/theme/app_color.dart';
 import 'core/theme/app_theme_controller.dart';
 import 'core/theme/global_theme.dart';
 import 'core/theme/theme_reveal_overlay.dart';
-import 'core/widgets/navigation/main_navigation_screen.dart';
+import 'features/auth/presentation/screens/auth_gate_screen.dart';
 
 class _SmoothScrollBehavior extends ScrollBehavior {
   const _SmoothScrollBehavior();
@@ -66,7 +66,7 @@ class MainApp extends ConsumerWidget {
             ),
           );
         },
-        home: const MainNavigationScreen(),
+        home: const AuthGate(),
       ),
     );
   }
