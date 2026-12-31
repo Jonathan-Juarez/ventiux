@@ -208,24 +208,3 @@ List<OrderShortage> calculateOrderShortages(List<Sale> sales, Map<int, int> stoc
       .toList()
     ..sort((a, b) => b.missing.compareTo(a.missing));
 }
-
-// Calcula los próximos múltiplos futuros de intervalDays conservando la hora original del cobro
-List<({DateTime scheduledAt, int daysElapsed})> nextDebtReminderDates(
-  DateTime saleDate, {
-  int intervalDays = 3,
-  int count = 4,
-  DateTime? now,
-}) {
-  final ref = now ?? DateTime.now();
-  var k = 1;
-  while (!saleDate.add(Duration(days: k * intervalDays)).isAfter(ref)) {
-    k++;
-  }
-  return [
-    for (var i = 0; i < count; i++)
-      (
-        scheduledAt: saleDate.add(Duration(days: (k + i) * intervalDays)),
-        daysElapsed: (k + i) * intervalDays,
-      ),
-  ];
-}

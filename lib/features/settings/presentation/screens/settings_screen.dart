@@ -22,9 +22,9 @@ import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
 import '../../../auth/presentation/providers/auth_subscription_provider.dart';
+import '../../../auth/presentation/screens/delete_account_screen.dart';
 import '../../../customers/presentation/providers/customer_provider.dart';
 import '../../../customers/presentation/widgets/customers_sheet.dart';
-import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../products/presentation/providers/product_riverpod.dart';
 import '../../../sales/presentation/providers/sale_riverpod.dart';
 import '../../domain/entities/app_settings.dart';
@@ -189,8 +189,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     switch (result) {
       case Success(data: final path) when path != null:
         await ref.read(settingsProvider.notifier).markBackupDone();
-        await syncAppNotifications(ref);
-        if (mounted) SnackBarFormat().show(context, 'Respaldo guardado y recordatorio programado.');
+        if (mounted) SnackBarFormat().show(context, 'Respaldo guardado.');
       case Success():
         break;
       case Failure(:final message):
@@ -241,7 +240,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await ref.read(customerProvider.notifier).loadCustomers();
         await ref.read(saleProvider.notifier).loadEvents();
         await ref.read(saleProvider.notifier).loadSalesHistory();
-        await syncAppNotifications(ref);
         if (!mounted) return;
         SnackBarFormat().show(context, 'Respaldo restaurado correctamente.');
       case Success():
@@ -304,7 +302,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await ref.read(saleProvider.notifier).loadEvents();
         await ref.read(saleProvider.notifier).loadSalesHistory();
         await ref.read(settingsProvider.notifier).markCloudBackupDone(DateTime.now());
-        await syncAppNotifications(ref);
         if (mounted) SnackBarFormat().show(context, 'Respaldo restaurado desde la nube.');
       case Success():
         break;
@@ -754,6 +751,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               );
             },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ButtonFormat(
+            label: 'Eliminar cuenta',
+            variant: ButtonFormatVariant.text,
+            isExpanded: true,
+            onPressed: ref.watch(authSubscriptionProvider).isBusy
+                ? null
+                : () => DeleteAccountScreen.show(context),
           ),
         ],
       ),

@@ -13,8 +13,6 @@ import '../../../../core/widgets/layout/scaffold_format.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
-import '../../../notifications/presentation/providers/notifications_provider.dart';
-import '../../../notifications/presentation/screens/notifications_screen.dart';
 import '../../../products/presentation/providers/product_riverpod.dart';
 import '../../../settings/domain/entities/app_settings.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
@@ -120,8 +118,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     if (ok) {
       await ref.read(productProvider.notifier).loadProducts();
       if (!mounted) return;
-      syncAppNotifications(ref);
-      SnackBarFormat().show(context, 'Jornada "${event.name}" eliminada y stock restituido.');
+            SnackBarFormat().show(context, 'Jornada "${event.name}" eliminada y stock restituido.');
     }
   }
 
@@ -189,8 +186,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     if (ok) {
       await ref.read(productProvider.notifier).loadProducts();
       if (!mounted) return;
-      syncAppNotifications(ref);
-      SnackBarFormat().show(context, 'Ticket eliminado y stock restituido.');
+            SnackBarFormat().show(context, 'Ticket eliminado y stock restituido.');
     }
   }
 
@@ -301,10 +297,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     );
   }
 
-  Future<void> _openNotifications() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-  }
-
   Widget _buildTicketCard(Sale sale, Map<int, int> stockById) {
     final canDeliver = !sale.isPedido ||
         sale.items.every((it) => (stockById[it.productId] ?? 0) >= it.quantity);
@@ -320,6 +312,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       statusColorOverride: orderDotOverride,
       canDeliver: canDeliver,
       stockByProductId: stockById,
+      loyaltyGoalByProductId: {
+        for (final e in ref.read(productProvider).productsById.entries)
+          if ((e.value.loyaltyGoal ?? 0) >= 2) e.key: e.value.loyaltyGoal!,
+      },
       currencyFormatter: _currencyFormatter,
       onViewReceipt: () => SaleTicketReceiptSheet.show(
         context: context,
@@ -341,8 +337,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 markDelivered: markDelivered,
               );
           if (ok && mounted) {
-            syncAppNotifications(ref);
-            SnackBarFormat().show(
+                        SnackBarFormat().show(
               context,
               markDelivered ? 'Pago registrado y apartado entregado.' : 'Abono registrado correctamente.',
             );
@@ -360,8 +355,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         if (ok) {
           if (sale.isPedido) await ref.read(productProvider.notifier).loadProducts();
           if (mounted) {
-            syncAppNotifications(ref);
-            SnackBarFormat().show(
+                        SnackBarFormat().show(
               context,
               sale.isPedido ? 'Pedido marcado como entregado.' : 'Apartado marcado como entregado.',
             );
@@ -381,8 +375,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         onSaved: () async {
           await ref.read(productProvider.notifier).loadProducts();
           if (mounted) {
-            syncAppNotifications(ref);
-            SnackBarFormat().show(context, 'Venta actualizada y stock ajustado.');
+                        SnackBarFormat().show(context, 'Venta actualizada y stock ajustado.');
           }
         },
       ),
@@ -394,7 +387,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   Widget build(BuildContext context) {
     final saleState = ref.watch(saleProvider);
     final overdueSales = ref.watch(overduePendingSalesProvider).asData?.value ?? const <Sale>[];
-    final unreadCount = ref.watch(notificationsProvider.select((list) => list.where((n) => !n.isRead).length));
     final currentEvent = saleState.selectedEvent;
     final allSales = saleState.salesHistory;
     final productsById = ref.watch(productProvider).productsById;
@@ -424,10 +416,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     return ScaffoldFormat(
       title: Text('Jornada', style: context.textTheme.titleLarge),
       actions: [
-        BadgeFormat.bell(
-          count: unreadCount,
-          onPressed: _openNotifications,
-        ),
         if (currentEvent != null)
           IconButton(
             tooltip: 'Exportar reporte PDF',

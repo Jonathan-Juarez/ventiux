@@ -61,5 +61,4 @@ abstract final class AppIcons {
   static const IconData settings = HugeIcons.strokeRoundedSettings02;
   static const IconData copy = HugeIcons.strokeRoundedCopy01;
   static const IconData business = HugeIcons.strokeRoundedBuilding01;
-  static const IconData bell = HugeIcons.strokeRoundedNotification02;
 }
