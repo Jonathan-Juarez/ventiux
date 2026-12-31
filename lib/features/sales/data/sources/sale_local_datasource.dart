@@ -149,11 +149,12 @@ class SaleLocalDataSource {
     String? discountSummary,
     double extraProfit = 0.0,
     double? initialPaidAmount,
+    double initialFeeAmount = 0.0,
     required String paymentMethod,
     required String status,
     String? notes,
     required List<CartItem> items,
-    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
+    List<({int productId, String productName, int giftQty, int? sourceProductId, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) async {
     try {
       final db = await _dbHelper.database;
@@ -195,12 +196,13 @@ class SaleLocalDataSource {
 
         for (final gift in loyaltyGifts) {
           if (gift.giftQty <= 0) continue;
+          final isLoyalty = gift.unitsRedeemed > 0;
           final productRows = await txn.query('products', columns: ['cost_price'], where: 'id = ?', whereArgs: [gift.productId]);
           final unitCost = productRows.isNotEmpty ? ((productRows.first['cost_price'] as num?)?.toDouble() ?? 0.0) : 0.0;
           await txn.insert('sale_items', {
             'sale_id': id,
             'product_id': gift.productId,
-            'product_name': '${gift.productName} (Regalo)',
+            'product_name': isLoyalty ? '${gift.productName} (Regalo · Lealtad)' : '${gift.productName} (Regalo)',
             'quantity': gift.giftQty,
             'unit_price': 0.0,
             'unit_cost': unitCost,
@@ -212,10 +214,10 @@ class SaleLocalDataSource {
               [gift.giftQty, gift.productId],
             );
           }
-          if (customerId != null && gift.unitsRedeemed > 0) {
+          if (customerId != null && isLoyalty) {
             await txn.insert('customer_loyalty_redemptions', {
               'customer_id': customerId,
-              'product_id': gift.productId,
+              'product_id': gift.sourceProductId ?? gift.productId,
               'sale_id': id,
               'units_redeemed': gift.unitsRedeemed,
               'reward_note': gift.rewardNote,
@@ -232,6 +234,7 @@ class SaleLocalDataSource {
             'payment_method': paymentMethod,
             'date_time': nowIso,
             'note': paid >= totalAmount - 0.009 ? 'Pago completo' : 'Abono inicial',
+            'fee_amount': initialFeeAmount > 0 ? initialFeeAmount : 0.0,
           });
         }
         return id;
@@ -246,6 +249,7 @@ class SaleLocalDataSource {
     required int saleId,
     required double amount,
     required String paymentMethod,
+    double feeAmount = 0.0,
     String? note,
     bool markDelivered = false,
   }) async {
@@ -259,6 +263,7 @@ class SaleLocalDataSource {
           'payment_method': paymentMethod,
           'date_time': DateTime.now().toIso8601String(),
           'note': note?.trim().isNotEmpty == true ? note!.trim() : null,
+          'fee_amount': feeAmount > 0 ? feeAmount : 0.0,
         });
         final updates = <String, Object?>{'payment_method': paymentMethod};
         if (markDelivered) updates['status'] = 'Entregado';
@@ -462,6 +467,29 @@ class SaleLocalDataSource {
       return const Success(null);
     } catch (_) {
       return const Failure('No se pudo eliminar el ticket.');
+    }
+  }
+
+  // Consulta los sellos canjeados en un ticket para mostrar trazabilidad clara
+  Future<List<({String productName, int unitsRedeemed})>> getLoyaltyRedemptionsForSale(int saleId) async {
+    try {
+      final db = await _dbHelper.database;
+      final rows = await db.rawQuery('''
+        SELECT p.name AS product_name, r.units_redeemed
+        FROM customer_loyalty_redemptions r
+        LEFT JOIN products p ON p.id = r.product_id
+        WHERE r.sale_id = ?
+        ORDER BY r.id ASC
+      ''', [saleId]);
+      return [
+        for (final r in rows)
+          (
+            productName: (r['product_name'] as String?) ?? 'Producto',
+            unitsRedeemed: (r['units_redeemed'] as num?)?.toInt() ?? 0,
+          ),
+      ];
+    } catch (_) {
+      return const [];
     }
   }
 }

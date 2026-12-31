@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/utils/app_currency.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/app_validators.dart';
@@ -12,6 +13,7 @@ import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
 import '../../../products/presentation/providers/product_riverpod.dart';
+import '../../../products/presentation/widgets/product_picker_sheet.dart';
 import '../../../sales/domain/entities/sale.dart';
 import '../../../sales/presentation/providers/sale_riverpod.dart';
 import '../../data/sources/customer_local_datasource.dart';
@@ -20,7 +22,7 @@ import '../providers/customer_provider.dart';
 
 // Hojas para gestionar clientes frecuentes, elegir uno al cobrar y ver su historial
 class CustomersSheet {
-  static final _currency = NumberFormat.currency(locale: 'es_MX', symbol: '\$');
+  static final _currency = AppCurrency.formatter;
   static final _dateFormat = DateFormat('dd/MM/yyyy · HH:mm', 'es');
 
   static Future<void> showManage(BuildContext context) {
@@ -56,7 +58,7 @@ class CustomersSheet {
                   hintText: 'Ej: María López',
                   prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.user, size: 18)),
                 ),
-                validator: (val) => AppValidators.requiredText(val, 'Ingresa el nombre del cliente'),
+                validator: (val) => AppValidators.requiredText(val, 'Nombre requerido'),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text('Teléfono (opcional)', style: context.textTheme.labelMedium),
@@ -64,7 +66,7 @@ class CustomersSheet {
               TextFieldFormat(
                 controller: phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(hintText: 'Opcional · Ej: 5512345678'),
+                decoration: const InputDecoration(hintText: 'Ej: 5512345678'),
               ),
               const SizedBox(height: AppSpacing.lg),
               ButtonFormat(
@@ -140,26 +142,100 @@ class _CustomerHistoryBodyState extends ConsumerState<_CustomerHistoryBody> {
 
   Future<void> _redeem(CustomerLoyaltyProgress card) async {
     if (widget.customer.id == null) return;
-    final product = ref.read(productProvider).productsById[card.productId];
-    if (product == null || product.stock < 1) {
-      SnackBarFormat().show(context, 'No hay stock disponible de "${card.productName}" para entregar el regalo.', isError: true);
+    final products = ref.read(productProvider).productsById.values.where((p) => p.id != null && p.isActive && p.stock > 0).toList();
+    if (products.isEmpty) {
+      SnackBarFormat().show(context, 'No hay productos con stock disponible para regalar.', isError: true);
       return;
     }
-    final confirmed = await DialogFormat.confirm(
+    final picked = await ProductPickerSheet.show(
       context: context,
-      title: 'Canjear regalo',
-      message: 'Se creará un ticket de cortesía (\$0.00), se descontará 1 unidad de stock y ${card.goal} sellos de "${card.productName}".',
-      confirmLabel: 'Entregar regalo',
-      cancelLabel: 'Cancelar',
+      title: 'Elegir regalo de lealtad',
+      products: products,
+      subtitleBuilder: (p) => 'Stock: ${p.stock}',
+    );
+    if (picked?.id == null || !mounted) return;
+
+    var giftQty = 1;
+    var redemptions = 1;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: AppColor.glassBarrierColor(context),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Confirmar canje'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Regalo: ${picked!.name} (stock: ${picked.stock})'),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Cantidad a regalar'),
+                  Row(
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const AppIcon(AppIcons.minus, size: 16),
+                        onPressed: giftQty <= 1 ? null : () => setDialogState(() => giftQty--),
+                      ),
+                      Text('$giftQty'),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const AppIcon(AppIcons.plus, size: 16),
+                        onPressed: giftQty >= picked.stock ? null : () => setDialogState(() => giftQty++),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (card.redeemableCount > 1)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Canjes (máx. ${card.redeemableCount})'),
+                    Row(
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const AppIcon(AppIcons.minus, size: 16),
+                          onPressed: redemptions <= 1 ? null : () => setDialogState(() => redemptions--),
+                        ),
+                        Text('$redemptions'),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const AppIcon(AppIcons.plus, size: 16),
+                          onPressed: redemptions >= card.redeemableCount ? null : () => setDialogState(() => redemptions++),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Usará ${redemptions * card.goal} sellos de "${card.productName}" y creará un ticket de cortesía (\$0.00).',
+                style: ctx.textTheme.bodySmall,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Entregar regalo')),
+          ],
+        ),
+      ),
     );
     if (confirmed != true || !mounted) return;
     setState(() => _redeemingProductId = card.productId);
     final ok = await ref.read(saleProvider.notifier).redeemLoyaltyGiftTicket(
           customerId: widget.customer.id!,
           customerName: widget.customer.name,
-          productId: card.productId,
-          productName: card.productName,
-          unitsRedeemed: card.goal,
+          sourceProductId: card.productId,
+          giftProductId: picked!.id!,
+          giftProductName: picked.name,
+          giftQty: giftQty,
+          unitsRedeemed: redemptions * card.goal,
           rewardNote: card.reward,
         );
     if (ok) await ref.read(productProvider.notifier).loadProducts();
@@ -172,34 +248,6 @@ class _CustomerHistoryBodyState extends ConsumerState<_CustomerHistoryBody> {
       SnackBarFormat().show(context, 'Regalo registrado (\$0.00) y descontado del stock.');
     } else {
       SnackBarFormat().show(context, ref.read(saleProvider).errorMessage ?? 'No se pudo registrar el canje.', isError: true);
-    }
-  }
-
-  Future<void> _undoRedeem(CustomerLoyaltyProgress card) async {
-    if (widget.customer.id == null) return;
-    final confirmed = await DialogFormat.confirm(
-      context: context,
-      title: 'Deshacer último canje',
-      message: 'Se devolverán los sellos del último canje de "${card.productName}".',
-      confirmLabel: 'Deshacer canje',
-      cancelLabel: 'Cancelar',
-      isDanger: true,
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _redeemingProductId = card.productId);
-    final ok = await ref.read(customerProvider.notifier).undoLastRedemption(
-          customerId: widget.customer.id!,
-          productId: card.productId,
-        );
-    if (!mounted) return;
-    setState(() {
-      _redeemingProductId = null;
-      if (ok) _load();
-    });
-    if (ok) {
-      SnackBarFormat().show(context, 'Canje deshecho en "${card.productName}".');
-    } else {
-      SnackBarFormat().show(context, 'No se pudo deshacer el canje.', isError: true);
     }
   }
 
@@ -302,17 +350,6 @@ class _CustomerHistoryBodyState extends ConsumerState<_CustomerHistoryBody> {
                           onPressed: _redeemingProductId != null ? null : () => _redeem(card),
                         ),
                       ],
-                      if (card.redeemedUnits > 0) ...[
-                        const SizedBox(height: 4),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: ButtonFormat(
-                            label: 'Deshacer último canje',
-                            variant: ButtonFormatVariant.text,
-                            onPressed: _redeemingProductId != null ? null : () => _undoRedeem(card),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -393,7 +430,7 @@ class _CustomersListBodyState extends ConsumerState<_CustomersListBody> {
           TextField(
             controller: _searchController,
             decoration: const InputDecoration(
-              hintText: 'Buscar por nombre o teléfono...',
+              hintText: 'Buscar cliente',
               prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.search, size: 18)),
             ),
             onChanged: (_) => setState(() {}),

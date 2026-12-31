@@ -77,8 +77,8 @@ class JornadaDialogs {
                 const SizedBox(height: AppSpacing.xxs),
                 TextFieldFormat(
                   controller: nameController,
-                  decoration: const InputDecoration(hintText: 'Ej: Venta 2, Kermesse'),
-                  validator: (val) => AppValidators.requiredText(val, 'Ingresa el nombre de la jornada'),
+                  decoration: const InputDecoration(hintText: 'Ej: Venta 2'),
+                  validator: (val) => AppValidators.requiredText(val, 'Nombre requerido'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text('Fecha', style: context.textTheme.labelMedium),
@@ -92,7 +92,7 @@ class JornadaDialogs {
                 const SizedBox(height: AppSpacing.xxs),
                 TextFieldFormat(
                   controller: descController,
-                  decoration: const InputDecoration(hintText: 'Ej: Preparación de fin de semana'),
+                  decoration: const InputDecoration(hintText: 'Opcional'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text('Descuento del evento (%) (opcional)', style: context.textTheme.labelMedium),
@@ -105,7 +105,7 @@ class JornadaDialogs {
                 TextFieldFormat(
                   controller: discountController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(hintText: 'Ej: 10 (deja vacío si no aplica)'),
+                  decoration: const InputDecoration(hintText: 'Ej: 10'),
                   validator: AppValidators.percentRange,
                 ),
                 // El estado solo es editable al modificar una jornada existente
@@ -211,11 +211,11 @@ class JornadaDialogs {
             const SizedBox(height: AppSpacing.xxs),
             TextFieldFormat(
               controller: descController,
-              decoration: const InputDecoration(hintText: 'Ej: Queso 2 kg, tortilla 10 kg'),
-              validator: (val) => AppValidators.requiredText(val, 'Ingresa el concepto del gasto'),
+              decoration: const InputDecoration(hintText: 'Ej: Insumos'),
+              validator: (val) => AppValidators.requiredText(val, 'Concepto requerido'),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text('Monto invertido (MXN) *', style: ctx.textTheme.labelMedium),
+            Text('Monto invertido *', style: ctx.textTheme.labelMedium),
             const SizedBox(height: AppSpacing.xxs),
             TextFieldFormat(
               controller: amountController,
@@ -282,13 +282,13 @@ class JornadaDialogs {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Text('Efectivo contado (MXN) (opcional)', style: context.textTheme.labelMedium),
+                Text('Efectivo contado (opcional)', style: context.textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.xxs),
                 TextFieldFormat(
                   controller: countedController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
-                    hintText: 'Deja vacío para cerrar sin conteo',
+                    hintText: 'Ej: 1200.00',
                     prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.cash, size: 18)),
                   ),
                   validator: AppValidators.nonNegativeNumber,

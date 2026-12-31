@@ -7,6 +7,8 @@ const _businessLogoKey = 'settings_business_logo_path';
 const _bankKey = 'settings_bank_name';
 const _holderKey = 'settings_account_holder';
 const _accountKey = 'settings_transfer_account';
+const _transferNoteKey = 'settings_transfer_note';
+const _cardFeeKey = 'settings_card_fee_percent';
 const _minStockKey = 'settings_default_min_stock';
 const _firstUsedKey = 'settings_first_used_at';
 const _lastBackupKey = 'settings_last_backup_at';
@@ -41,6 +43,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _bankKey,
       _holderKey,
       _accountKey,
+      _transferNoteKey,
+      _cardFeeKey,
       _minStockKey,
       _firstUsedKey,
       _lastBackupKey,
@@ -60,6 +64,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       bankName: prefs.getString(_k(_bankKey)) ?? '',
       accountHolder: prefs.getString(_k(_holderKey)) ?? '',
       transferAccount: prefs.getString(_k(_accountKey)) ?? '',
+      transferNote: prefs.getString(_k(_transferNoteKey)) ?? '',
+      cardFeePercent: prefs.getDouble(_k(_cardFeeKey)) ?? 0.0,
       defaultMinStock: prefs.getInt(_k(_minStockKey)) ?? 5,
       firstUsedAt: DateTime.tryParse(prefs.getString(_k(_firstUsedKey)) ?? ''),
       lastBackupAt: DateTime.tryParse(prefs.getString(_k(_lastBackupKey)) ?? ''),
@@ -76,6 +82,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
     await prefs.setString(_k(_bankKey), updated.bankName);
     await prefs.setString(_k(_holderKey), updated.accountHolder);
     await prefs.setString(_k(_accountKey), updated.transferAccount);
+    await prefs.setString(_k(_transferNoteKey), updated.transferNote);
+    await prefs.setDouble(_k(_cardFeeKey), updated.cardFeePercent);
     await prefs.setInt(_k(_minStockKey), updated.defaultMinStock);
     if (updated.firstUsedAt != null) {
       await prefs.setString(_k(_firstUsedKey), updated.firstUsedAt!.toIso8601String());

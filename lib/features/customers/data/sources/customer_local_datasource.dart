@@ -184,23 +184,4 @@ class CustomerLocalDataSource {
       return const Failure('No se pudo registrar el canje.');
     }
   }
-
-  Future<Result<void>> undoLastRedemption({required int customerId, required int productId}) async {
-    try {
-      final db = await _dbHelper.database;
-      final rows = await db.query(
-        'customer_loyalty_redemptions',
-        columns: ['id'],
-        where: 'customer_id = ? AND product_id = ?',
-        whereArgs: [customerId, productId],
-        orderBy: 'id DESC',
-        limit: 1,
-      );
-      if (rows.isEmpty) return const Failure('No hay canjes previos para deshacer.');
-      await db.delete('customer_loyalty_redemptions', where: 'id = ?', whereArgs: [rows.first['id']]);
-      return const Success(null);
-    } catch (_) {
-      return const Failure('No se pudo deshacer el canje.');
-    }
-  }
 }

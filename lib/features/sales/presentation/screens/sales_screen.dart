@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/utils/app_currency.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/controls/app_more_menu.dart';
+import '../../../../core/widgets/controls/button_format.dart';
+import '../../../../core/widgets/controls/press_scale.dart';
+import '../../../../core/widgets/controls/tonal_pill.dart';
 import '../../../../core/widgets/display/badge_format.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/layout/container_format.dart';
@@ -40,7 +44,7 @@ class SalesScreen extends ConsumerStatefulWidget {
 }
 
 class _SalesScreenState extends ConsumerState<SalesScreen> {
-  final _currencyFormatter = NumberFormat.currency(locale: 'es_MX', symbol: '\$');
+  final _currencyFormatter = AppCurrency.formatter;
   String _pedidoFilter = 'Todos';
   String _ticketFilter = 'Todos';
 
@@ -70,6 +74,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         netProfit: saleState.netProfit,
         cashTotal: saleState.totalCash,
         cardTotal: saleState.totalCard,
+        cardFeesTotal: saleState.totalCardFees,
         transferTotal: saleState.totalTransfer,
         pendingApartadosTotal: saleState.totalPendingApartados,
         businessName: ref.read(settingsProvider).businessName,
@@ -241,12 +246,13 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                       context: context,
                       sale: sale,
                       currencyFormatter: _currencyFormatter,
-                      onConfirm: ({required amount, required paymentMethod, required markDelivered}) async {
+                      onConfirm: ({required amount, required paymentMethod, required feeAmount, required markDelivered}) async {
                         if (sale.id == null) return;
                         final ok = await ref.read(saleProvider.notifier).addSalePayment(
                               saleId: sale.id!,
                               amount: amount,
                               paymentMethod: paymentMethod,
+                              feeAmount: feeAmount,
                               markDelivered: markDelivered,
                             );
                         if (ok && mounted) {
@@ -328,12 +334,13 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         context: context,
         sale: sale,
         currencyFormatter: _currencyFormatter,
-        onConfirm: ({required amount, required paymentMethod, required markDelivered}) async {
+        onConfirm: ({required amount, required paymentMethod, required feeAmount, required markDelivered}) async {
           if (sale.id == null) return;
           final ok = await ref.read(saleProvider.notifier).addSalePayment(
                 saleId: sale.id!,
                 amount: amount,
                 paymentMethod: paymentMethod,
+                feeAmount: feeAmount,
                 markDelivered: markDelivered,
               );
           if (ok && mounted) {
@@ -417,25 +424,21 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       title: Text('Jornada', style: context.textTheme.titleLarge),
       actions: [
         if (currentEvent != null)
-          IconButton(
-            tooltip: 'Exportar reporte PDF',
-            onPressed: _exportPdf,
-            icon: const AppIcon(AppIcons.pdf, size: 21),
+          PressScale(
+            scale: 0.90,
+            child: IconButton(
+              tooltip: 'Exportar reporte PDF',
+              onPressed: _exportPdf,
+              icon: const AppIcon(AppIcons.pdf, size: 21),
+            ),
           ),
         Padding(
           padding: const EdgeInsets.only(right: AppSpacing.xs),
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              backgroundColor: AppColor.tonalBg(context),
-              foregroundColor: context.colorScheme.onSurface,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderPill,
-                side: BorderSide(color: AppColor.tonalBorder(context)),
-              ),
-            ),
+          child: ButtonFormat(
+            label: 'Jornada',
+            variant: ButtonFormatVariant.secondary,
+            isCompact: true,
             icon: AppIcon(AppIcons.add, size: 17, color: context.colorScheme.onSurface),
-            label: const Text('Jornada'),
             onPressed: () {
               final minStock = ref.read(settingsProvider).defaultMinStock;
               final lowStock = ref
@@ -601,8 +604,12 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 expenses: saleState.totalExpenses,
                 netProfit: saleState.netProfit,
                 extraProfitTotal: saleState.totalExtraProfit,
+                extraProfitCash: saleState.extraProfitByMethod.cash,
+                extraProfitCard: saleState.extraProfitByMethod.card,
+                extraProfitTransfer: saleState.extraProfitByMethod.transfer,
                 cashTotal: saleState.totalCash,
                 cardTotal: saleState.totalCard,
+                cardFeesTotal: saleState.totalCardFees,
                 transferTotal: saleState.totalTransfer,
                 pendingApartadosTotal: saleState.totalPendingApartados,
                 pendingApartadosCount: saleState.pendingApartadosCount,
@@ -828,7 +835,7 @@ class _FilterChipWithBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
+    return AppChoiceChip(
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

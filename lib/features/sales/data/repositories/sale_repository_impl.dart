@@ -60,11 +60,12 @@ class SaleRepositoryImpl implements ISaleRepository {
     String? discountSummary,
     double extraProfit = 0.0,
     double? initialPaidAmount,
+    double initialFeeAmount = 0.0,
     required String paymentMethod,
     required String status,
     String? notes,
     required List<CartItem> items,
-    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
+    List<({int productId, String productName, int giftQty, int? sourceProductId, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) =>
       _localDataSource.registerSale(
         eventId: eventId,
@@ -75,6 +76,7 @@ class SaleRepositoryImpl implements ISaleRepository {
         discountSummary: discountSummary,
         extraProfit: extraProfit,
         initialPaidAmount: initialPaidAmount,
+        initialFeeAmount: initialFeeAmount,
         paymentMethod: paymentMethod,
         status: status,
         notes: notes,
@@ -87,6 +89,7 @@ class SaleRepositoryImpl implements ISaleRepository {
     required int saleId,
     required double amount,
     required String paymentMethod,
+    double feeAmount = 0.0,
     String? note,
     bool markDelivered = false,
   }) =>
@@ -94,6 +97,7 @@ class SaleRepositoryImpl implements ISaleRepository {
         saleId: saleId,
         amount: amount,
         paymentMethod: paymentMethod,
+        feeAmount: feeAmount,
         note: note,
         markDelivered: markDelivered,
       );

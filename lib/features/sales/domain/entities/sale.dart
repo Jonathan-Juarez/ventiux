@@ -7,6 +7,7 @@ class SalePayment extends Equatable {
   final String paymentMethod;
   final DateTime dateTime;
   final String? note;
+  final double feeAmount;
 
   const SalePayment({
     this.id,
@@ -15,10 +16,11 @@ class SalePayment extends Equatable {
     required this.paymentMethod,
     required this.dateTime,
     this.note,
+    this.feeAmount = 0.0,
   });
 
   @override
-  List<Object?> get props => [id, saleId, amount, paymentMethod, dateTime, note];
+  List<Object?> get props => [id, saleId, amount, paymentMethod, dateTime, note, feeAmount];
 }
 
 class SaleItem extends Equatable {

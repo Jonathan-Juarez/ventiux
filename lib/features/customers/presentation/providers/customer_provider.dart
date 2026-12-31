@@ -80,14 +80,6 @@ class CustomerNotifier extends Notifier<List<Customer>> {
         );
     return result is Success;
   }
-
-  Future<bool> undoLastRedemption({required int customerId, required int productId}) async {
-    final result = await ref.read(customerDataSourceProvider).undoLastRedemption(
-          customerId: customerId,
-          productId: productId,
-        );
-    return result is Success;
-  }
 }
 
 final customerProvider = NotifierProvider<CustomerNotifier, List<Customer>>(CustomerNotifier.new);

@@ -7,6 +7,7 @@ class SalePaymentDto {
   final String paymentMethod;
   final DateTime dateTime;
   final String? note;
+  final double feeAmount;
 
   const SalePaymentDto({
     this.id,
@@ -15,6 +16,7 @@ class SalePaymentDto {
     required this.paymentMethod,
     required this.dateTime,
     this.note,
+    this.feeAmount = 0.0,
   });
 
   factory SalePaymentDto.fromMap(Map<String, dynamic> map) => SalePaymentDto(
@@ -24,6 +26,7 @@ class SalePaymentDto {
         paymentMethod: (map['payment_method'] as String?) ?? 'Efectivo',
         dateTime: DateTime.parse(map['date_time'] as String),
         note: map['note'] as String?,
+        feeAmount: (map['fee_amount'] as num?)?.toDouble() ?? 0.0,
       );
 
   SalePayment toEntity() => SalePayment(
@@ -33,6 +36,7 @@ class SalePaymentDto {
         paymentMethod: paymentMethod,
         dateTime: dateTime,
         note: note,
+        feeAmount: feeAmount,
       );
 }
 

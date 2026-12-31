@@ -314,36 +314,49 @@ class _ThermalTicketDialogState extends State<_ThermalTicketDialog>
                                     ],
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
-                                  for (final item in sale.items)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 2,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              '${item.quantity}x ${item.productName}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                color: _inkPrimary,
+                                  // Integra la ganancia extra dentro del precio visible de los artículos pagados
+                                  ...(() {
+                                    final items = sale.items;
+                                    final paidIndices = <int>[
+                                      for (var i = 0; i < items.length; i++)
+                                        if (items[i].subtotal > 0) i,
+                                    ];
+                                    final paidSum = paidIndices.fold<double>(0.0, (s, i) => s + items[i].subtotal);
+                                    final displayTotals = List<double>.generate(items.length, (i) => items[i].subtotal);
+                                    if (sale.extraProfit > 0 && paidIndices.isNotEmpty && paidSum > 0) {
+                                      var remaining = sale.extraProfit;
+                                      for (var k = 0; k < paidIndices.length; k++) {
+                                        final idx = paidIndices[k];
+                                        final share = (k == paidIndices.length - 1)
+                                            ? remaining
+                                            : ((sale.extraProfit * (items[idx].subtotal / paidSum)) * 100).roundToDouble() / 100;
+                                        displayTotals[idx] += share;
+                                        remaining -= share;
+                                      }
+                                    }
+                                    return [
+                                      for (var i = 0; i < items.length; i++)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  '${items[i].quantity}x ${items[i].productName}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(fontSize: 13, color: _inkPrimary),
+                                                ),
                                               ),
-                                            ),
+                                              Text(
+                                                widget.currencyFormatter.format(displayTotals[i]),
+                                                style: const TextStyle(fontSize: 13, color: _inkPrimary),
+                                              ),
+                                            ],
                                           ),
-                                          Text(
-                                            widget.currencyFormatter.format(
-                                              item.subtotal,
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: _inkPrimary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                                        ),
+                                    ];
+                                  })(),
                                   if (sale.discountSummary != null &&
                                       sale.discountSummary!.trim().isNotEmpty) ...[
                                     const SizedBox(height: AppSpacing.xs),
@@ -406,30 +419,6 @@ class _ThermalTicketDialogState extends State<_ThermalTicketDialog>
                                         ),
                                         Text(
                                           '-${widget.currencyFormatter.format(sale.discountAmount)}',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: _inkSuccess,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                  if (sale.extraProfit > 0) ...[
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        const Text(
-                                          'Ganancia extra',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: _inkPrimary,
-                                          ),
-                                        ),
-                                        Text(
-                                          '+${widget.currencyFormatter.format(sale.extraProfit)}',
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,

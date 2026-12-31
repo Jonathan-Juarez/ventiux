@@ -2,12 +2,13 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../../core/utils/app_currency.dart';
 import '../../domain/entities/sale.dart';
 import '../../domain/entities/sales_event.dart';
 
 // Genera el reporte PDF de jornada alineado con el balance real (cobrado, por cobrar e inversión)
 class PdfReportService {
-  static final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'es_MX', symbol: '\$');
+  static final NumberFormat _currencyFormat = AppCurrency.formatter;
   static final DateFormat _dateFormat = DateFormat('dd/MM/yyyy HH:mm', 'es');
   static final DateFormat _dayFormat = DateFormat('dd/MM/yyyy', 'es');
 
@@ -21,6 +22,7 @@ class PdfReportService {
     required double netProfit,
     required double cashTotal,
     required double cardTotal,
+    double cardFeesTotal = 0.0,
     required double transferTotal,
     double pendingApartadosTotal = 0.0,
     String businessName = '',
@@ -128,7 +130,7 @@ class PdfReportService {
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('Ganancia neta (cobrado - inversión)', style: const pw.TextStyle(fontSize: 8, color: PdfColors.green100)),
+                          pw.Text('Ganancia neta', style: const pw.TextStyle(fontSize: 8, color: PdfColors.green100)),
                           pw.SizedBox(height: 2),
                           pw.Text(_currencyFormat.format(netProfit), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
                         ],
@@ -158,6 +160,17 @@ class PdfReportService {
                           ],
                         ),
                       ),
+                    if (cardFeesTotal > 0)
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('Comisión terminal', style: const pw.TextStyle(fontSize: 8, color: PdfColors.green100)),
+                            pw.SizedBox(height: 2),
+                            pw.Text('-${_currencyFormat.format(cardFeesTotal)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                          ],
+                        ),
+                      ),
                     if (totalDiscounts > 0)
                       pw.Expanded(
                         child: pw.Column(
@@ -181,7 +194,12 @@ class PdfReportService {
             children: [
               _buildMetricBox('Efectivo', _currencyFormat.format(cashTotal)),
               pw.SizedBox(width: 8),
-              _buildMetricBox('Tarjeta', _currencyFormat.format(cardTotal)),
+              _buildMetricBox(
+                'Tarjeta',
+                cardFeesTotal > 0
+                    ? '${_currencyFormat.format(cardTotal)} (Neto ${_currencyFormat.format(cardTotal - cardFeesTotal)})'
+                    : _currencyFormat.format(cardTotal),
+              ),
               pw.SizedBox(width: 8),
               _buildMetricBox('Transferencia', _currencyFormat.format(transferTotal)),
             ],

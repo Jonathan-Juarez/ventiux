@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/controls/button_format.dart';
+import '../../../../core/widgets/controls/press_scale.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
+import '../../data/sources/sale_local_datasource.dart';
 import '../../domain/entities/sale.dart';
 
 // Hoja de detalle de ticket con historial de abonos y acciones sin apilar modales
@@ -35,93 +38,24 @@ class TicketDetailsSheet {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Total', style: ctx.textTheme.labelSmall),
-                    Text(
-                      currencyFormatter.format(sale.totalAmount),
-                      style: ctx.textTheme.headlineSmall?.copyWith(color: ctx.colorScheme.onSurface),
-                    ),
-                  ],
-                ),
+              StatusIndicator(
+                label: sale.status,
+                dotColor: sale.isPedido
+                    ? AppColor.orderDot(ctx)
+                    : (sale.isApartado ? AppColor.pendingDot(ctx) : AppColor.activeDot(ctx)),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  StatusIndicator(
-                    label: sale.status,
-                    dotColor: sale.isPedido
-                        ? AppColor.orderDot(ctx)
-                        : (sale.isApartado ? AppColor.pendingDot(ctx) : AppColor.activeDot(ctx)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sale.isPendingPayment
-                        ? 'Debe ${currencyFormatter.format(sale.pendingBalance)}'
-                        : (sale.isPaidApartado ? 'Pagado · ${sale.paymentMethod}' : sale.paymentMethod),
-                    style: ctx.textTheme.labelSmall?.copyWith(
-                      color: sale.isPendingPayment ? ctx.colorScheme.error : ctx.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+              Text(
+                sale.isPendingPayment
+                    ? 'Debe ${currencyFormatter.format(sale.pendingBalance)}'
+                    : (sale.isPaidApartado ? 'Pagado · ${sale.paymentMethod}' : sale.paymentMethod),
+                style: ctx.textTheme.labelSmall?.copyWith(
+                  color: sale.isPendingPayment ? ctx.colorScheme.error : ctx.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
-          if (sale.extraProfit > 0) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Ganancia extra', style: ctx.textTheme.bodySmall),
-                Text(
-                  '+${currencyFormatter.format(sale.extraProfit)}',
-                  style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.primary),
-                ),
-              ],
-            ),
-          ],
-          if (sale.payments.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Divider(color: AppColor.divider(ctx)),
-            const SizedBox(height: AppSpacing.xs),
-            Text('Pagos registrados', style: ctx.textTheme.labelMedium),
-            const SizedBox(height: AppSpacing.xxs),
-            for (final p in sale.payments)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${p.paymentMethod} · ${DateFormat('dd/MM HH:mm', 'es').format(p.dateTime)}',
-                        style: ctx.textTheme.bodySmall,
-                      ),
-                    ),
-                    Text(
-                      currencyFormatter.format(p.amount),
-                      style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.primary),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          if (sale.notes != null && sale.notes!.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Divider(color: AppColor.divider(ctx)),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppIcon(AppIcons.note, size: 15, color: ctx.colorScheme.onSurfaceVariant),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(child: Text(sale.notes!, style: ctx.textTheme.bodySmall)),
-              ],
-            ),
-          ],
           const SizedBox(height: AppSpacing.sm),
           Divider(color: AppColor.divider(ctx)),
           const SizedBox(height: AppSpacing.xs),
@@ -155,13 +89,44 @@ class TicketDetailsSheet {
                               ),
                             if (!sale.isPedido && loyaltyGoal >= 2 && sale.customerId != null && item.unitPrice > 0)
                               Text(
-                                '+${item.quantity} ${item.quantity == 1 ? "sello" : "sellos"} de lealtad',
+                                '+${item.quantity} ${item.quantity == 1 ? "sello" : "sellos"}',
                                 style: ctx.textTheme.labelSmall?.copyWith(color: ctx.colorScheme.primary),
                               ),
                           ],
                         ),
                       ),
                       Text(currencyFormatter.format(item.subtotal), style: ctx.textTheme.labelLarge),
+                    ],
+                  ),
+                );
+              },
+            ),
+          if (sale.id != null && sale.customerId != null)
+            FutureBuilder<List<({String productName, int unitsRedeemed})>>(
+              future: SaleLocalDataSource(DatabaseHelper.instance).getLoyaltyRedemptionsForSale(sale.id!),
+              builder: (_, snap) {
+                final redemptions = snap.data;
+                if (redemptions == null || redemptions.isEmpty) return const SizedBox.shrink();
+                return Container(
+                  margin: const EdgeInsets.only(top: AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: AppColor.navActiveBg(ctx),
+                    borderRadius: AppSpacing.borderSmall,
+                    border: Border.all(color: AppColor.navActiveBorder(ctx)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Canjeado en este ticket',
+                        style: ctx.textTheme.labelSmall?.copyWith(color: ctx.colorScheme.primary, fontWeight: FontWeight.w700),
+                      ),
+                      for (final r in redemptions)
+                        Text(
+                          '-${r.unitsRedeemed} sellos de ${r.productName}',
+                          style: ctx.textTheme.bodySmall?.copyWith(color: ctx.colorScheme.onSurface),
+                        ),
                     ],
                   ),
                 );
@@ -205,6 +170,122 @@ class TicketDetailsSheet {
                   '-${currencyFormatter.format(sale.discountAmount)}',
                   style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.primary),
                 ),
+              ],
+            ),
+          ],
+          if (sale.extraProfit > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Ganancia extra', style: ctx.textTheme.bodySmall),
+                Text(
+                  '+${currencyFormatter.format(sale.extraProfit)}',
+                  style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.primary),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          Divider(color: AppColor.divider(ctx)),
+          const SizedBox(height: AppSpacing.xxs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total de la venta', style: ctx.textTheme.titleSmall),
+              Text(
+                currencyFormatter.format(sale.totalAmount),
+                style: ctx.textTheme.titleLarge?.copyWith(color: ctx.colorScheme.onSurface),
+              ),
+            ],
+          ),
+          if (sale.payments.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Divider(color: AppColor.divider(ctx)),
+            const SizedBox(height: AppSpacing.xs),
+            Text('Pagos y neto recibido', style: ctx.textTheme.labelMedium),
+            const SizedBox(height: AppSpacing.xxs),
+            for (final p in sale.payments)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${p.paymentMethod} · ${DateFormat('dd/MM HH:mm', 'es').format(p.dateTime)}',
+                        style: ctx.textTheme.bodySmall,
+                      ),
+                    ),
+                    Text(
+                      currencyFormatter.format(p.amount),
+                      style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.onSurface),
+                    ),
+                  ],
+                ),
+              ),
+            Builder(
+              builder: (_) {
+                final totalFees = sale.payments.fold<double>(0.0, (s, p) => s + p.feeAmount);
+                final netReceived = (sale.totalPaid - totalFees).clamp(0.0, double.infinity);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (totalFees > 0) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Comisión de terminal', style: ctx.textTheme.bodySmall),
+                            Text(
+                              '-${currencyFormatter.format(totalFees)}',
+                              style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.error),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(height: AppSpacing.sm, color: AppColor.divider(ctx)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Neto recibido', style: ctx.textTheme.titleSmall),
+                          Text(
+                            currencyFormatter.format(netReceived),
+                            style: ctx.textTheme.titleMedium?.copyWith(color: ctx.colorScheme.primary),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (sale.isPendingPayment)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Saldo pendiente', style: ctx.textTheme.bodySmall),
+                            Text(
+                              currencyFormatter.format(sale.pendingBalance),
+                              style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.error),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+          if (sale.notes != null && sale.notes!.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Divider(color: AppColor.divider(ctx)),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppIcon(AppIcons.note, size: 15, color: ctx.colorScheme.onSurfaceVariant),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(child: Text(sale.notes!, style: ctx.textTheme.bodySmall)),
               ],
             ),
           ],
@@ -265,38 +346,38 @@ class TicketDetailsSheet {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              IconButton.filledTonal(
-                tooltip: 'Editar venta',
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColor.tonalBg(ctx),
-                  minimumSize: const Size(48, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppSpacing.borderSmall,
-                    side: BorderSide(color: AppColor.tonalBorder(ctx)),
+              PressScale(
+                scale: 0.90,
+                child: IconButton.filledTonal(
+                  tooltip: 'Editar venta',
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColor.tonalBg(ctx),
+                    minimumSize: const Size(48, 48),
+                    shape: CircleBorder(side: BorderSide(color: AppColor.tonalBorder(ctx))),
                   ),
+                  icon: AppIcon(AppIcons.edit, size: 18, color: ctx.colorScheme.onSurface),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onEdit();
+                  },
                 ),
-                icon: AppIcon(AppIcons.edit, size: 18, color: ctx.colorScheme.onSurface),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onEdit();
-                },
               ),
               const SizedBox(width: AppSpacing.xs),
-              IconButton.filledTonal(
-                tooltip: 'Eliminar ticket',
-                style: IconButton.styleFrom(
-                  backgroundColor: ctx.colorScheme.error.withValues(alpha: 0.14),
-                  minimumSize: const Size(48, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppSpacing.borderSmall,
-                    side: BorderSide(color: ctx.colorScheme.error.withValues(alpha: 0.28)),
+              PressScale(
+                scale: 0.90,
+                child: IconButton.filledTonal(
+                  tooltip: 'Eliminar ticket',
+                  style: IconButton.styleFrom(
+                    backgroundColor: ctx.colorScheme.error.withValues(alpha: 0.14),
+                    minimumSize: const Size(48, 48),
+                    shape: CircleBorder(side: BorderSide(color: ctx.colorScheme.error.withValues(alpha: 0.28))),
                   ),
+                  icon: AppIcon(AppIcons.delete, size: 18, color: ctx.colorScheme.error),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onDelete();
+                  },
                 ),
-                icon: AppIcon(AppIcons.delete, size: 18, color: ctx.colorScheme.error),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onDelete();
-                },
               ),
             ],
           ),

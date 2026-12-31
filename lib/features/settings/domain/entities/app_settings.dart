@@ -10,6 +10,8 @@ class AppSettings extends Equatable {
   final String bankName;
   final String accountHolder;
   final String transferAccount;
+  final String transferNote;
+  final double cardFeePercent;
   final int defaultMinStock;
   final DateTime? firstUsedAt;
   final DateTime? lastBackupAt;
@@ -22,6 +24,8 @@ class AppSettings extends Equatable {
     this.bankName = '',
     this.accountHolder = '',
     this.transferAccount = '',
+    this.transferNote = '',
+    this.cardFeePercent = 0.0,
     this.defaultMinStock = 5,
     this.firstUsedAt,
     this.lastBackupAt,
@@ -50,13 +54,22 @@ class AppSettings extends Equatable {
   }
 
   bool get hasTransferInfo =>
-      transferAccount.trim().isNotEmpty || bankName.trim().isNotEmpty || accountHolder.trim().isNotEmpty;
+      transferAccount.trim().isNotEmpty ||
+      bankName.trim().isNotEmpty ||
+      accountHolder.trim().isNotEmpty ||
+      transferNote.trim().isNotEmpty;
 
   String get copyableTransferText {
+    final account = transferAccount.trim();
+    final digits = account.replaceAll(RegExp(r'\D'), '');
+    final accountLabel = digits.length == 18
+        ? 'CLABE'
+        : (digits.length == 16 ? 'Tarjeta' : 'Cuenta');
     final lines = <String>[
       if (bankName.trim().isNotEmpty) 'Banco: ${bankName.trim()}',
       if (accountHolder.trim().isNotEmpty) 'Titular: ${accountHolder.trim()}',
-      if (transferAccount.trim().isNotEmpty) 'CLABE/Tarjeta: ${transferAccount.trim()}',
+      if (account.isNotEmpty) '$accountLabel: $account',
+      if (transferNote.trim().isNotEmpty) 'Concepto: ${transferNote.trim()}',
     ];
     return lines.join('\n');
   }
@@ -67,6 +80,8 @@ class AppSettings extends Equatable {
     String? bankName,
     String? accountHolder,
     String? transferAccount,
+    String? transferNote,
+    double? cardFeePercent,
     int? defaultMinStock,
     DateTime? firstUsedAt,
     DateTime? lastBackupAt,
@@ -79,6 +94,8 @@ class AppSettings extends Equatable {
       bankName: bankName ?? this.bankName,
       accountHolder: accountHolder ?? this.accountHolder,
       transferAccount: transferAccount ?? this.transferAccount,
+      transferNote: transferNote ?? this.transferNote,
+      cardFeePercent: cardFeePercent ?? this.cardFeePercent,
       defaultMinStock: defaultMinStock ?? this.defaultMinStock,
       firstUsedAt: firstUsedAt ?? this.firstUsedAt,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
@@ -94,6 +111,8 @@ class AppSettings extends Equatable {
         bankName,
         accountHolder,
         transferAccount,
+        transferNote,
+        cardFeePercent,
         defaultMinStock,
         firstUsedAt,
         lastBackupAt,

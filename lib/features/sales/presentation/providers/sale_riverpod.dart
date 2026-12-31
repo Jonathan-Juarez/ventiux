@@ -196,17 +196,38 @@ abstract class SaleState with _$SaleState {
       (subtotalAmount - discountAmount).clamp(0.0, double.infinity);
   double get totalCash => _sumByMethod('efectivo');
   double get totalCard => _sumByMethod('tarjeta');
+  double get totalCardFees => salesHistory.fold(
+    0.0,
+    (sum, s) => sum + s.payments.fold(0.0, (ps, p) => ps + p.feeAmount),
+  );
   double get totalTransfer => _sumByMethod('transferencia');
   double get totalGrossSales =>
       salesHistory.fold(0.0, (sum, s) => sum + s.totalAmount);
   double get totalExtraProfit =>
       salesHistory.fold(0.0, (sum, s) => sum + s.extraProfit);
+  // Ganancia extra ya cobrada agrupada por método para cuadrar la sumatoria sin contar pendientes
+  ({double cash, double card, double transfer}) get extraProfitByMethod {
+    var cash = 0.0, card = 0.0, transfer = 0.0;
+    for (final s in salesHistory) {
+      if (s.extraProfit <= 0 || s.totalPaid <= 0.009) continue;
+      final collectedExtra = s.extraProfit <= s.totalPaid ? s.extraProfit : s.totalPaid;
+      final method = (s.payments.isNotEmpty ? s.payments.first.paymentMethod : s.paymentMethod).toLowerCase();
+      if (method.contains('tarjeta')) {
+        card += collectedExtra;
+      } else if (method.contains('transfer')) {
+        transfer += collectedExtra;
+      } else if (method.contains('efectivo')) {
+        cash += collectedExtra;
+      }
+    }
+    return (cash: cash, card: card, transfer: transfer);
+  }
   double get totalProductCost =>
       salesHistory.fold(0.0, (sum, s) => sum + s.costOfGoodsSold);
   double get totalManualExpenses => selectedEvent?.totalExpenses ?? 0.0;
   double get totalCollected => totalCash + totalCard + totalTransfer;
   double get totalExpenses => totalProductCost + totalManualExpenses;
-  double get netProfit => totalCollected - totalExpenses;
+  double get netProfit => totalCollected - totalExpenses - totalCardFees;
   List<({String productName, int quantity, double totalCost})>
   get soldProductCosts {
     final byProduct = <String, ({int qty, double cost})>{};
@@ -511,8 +532,9 @@ class SaleNotifier extends Notifier<SaleState> {
     String status = 'Entregado',
     double extraProfit = 0.0,
     double? initialPaidAmount,
+    double initialFeeAmount = 0.0,
     String? notes,
-    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
+    List<({int productId, String productName, int giftQty, int? sourceProductId, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) async {
     if (state.cartItems.isEmpty) return null;
     final safeExtra = extraProfit > 0 ? extraProfit : 0.0;
@@ -525,6 +547,7 @@ class SaleNotifier extends Notifier<SaleState> {
       discountSummary: state.discountSummary,
       extraProfit: safeExtra,
       initialPaidAmount: initialPaidAmount,
+      initialFeeAmount: initialFeeAmount,
       paymentMethod: paymentMethod,
       status: status,
       notes: notes,
@@ -543,12 +566,14 @@ class SaleNotifier extends Notifier<SaleState> {
     }
   }
 
-  // Registra un ticket de cortesía por $0.00 descontando stock y sellos en una sola transacción
+  // Registra un ticket de cortesía por $0.00 descontando stock del regalo y sellos del origen
   Future<bool> redeemLoyaltyGiftTicket({
     required int customerId,
     required String customerName,
-    required int productId,
-    required String productName,
+    required int sourceProductId,
+    required int giftProductId,
+    required String giftProductName,
+    int giftQty = 1,
     required int unitsRedeemed,
     String? rewardNote,
   }) async {
@@ -564,9 +589,10 @@ class SaleNotifier extends Notifier<SaleState> {
       items: const [],
       loyaltyGifts: [
         (
-          productId: productId,
-          productName: productName,
-          giftQty: 1,
+          productId: giftProductId,
+          productName: giftProductName,
+          giftQty: giftQty,
+          sourceProductId: sourceProductId,
           unitsRedeemed: unitsRedeemed,
           rewardNote: rewardNote,
         ),
@@ -585,6 +611,7 @@ class SaleNotifier extends Notifier<SaleState> {
     required int saleId,
     required double amount,
     required String paymentMethod,
+    double feeAmount = 0.0,
     String? note,
     bool markDelivered = false,
   }) async {
@@ -592,6 +619,7 @@ class SaleNotifier extends Notifier<SaleState> {
       saleId: saleId,
       amount: amount,
       paymentMethod: paymentMethod,
+      feeAmount: feeAmount,
       note: note,
       markDelivered: markDelivered,
     );

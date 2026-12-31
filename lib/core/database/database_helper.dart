@@ -55,7 +55,7 @@ class DatabaseHelper {
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
-    return openDatabase(path, version: 14, onCreate: _createDB, onUpgrade: _onUpgrade);
+    return openDatabase(path, version: 15, onCreate: _createDB, onUpgrade: _onUpgrade);
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -157,6 +157,7 @@ class DatabaseHelper {
         payment_method TEXT NOT NULL,
         date_time TEXT NOT NULL,
         note TEXT,
+        fee_amount REAL NOT NULL DEFAULT 0.0,
         FOREIGN KEY (sale_id) REFERENCES sales (id) ON DELETE CASCADE
       )
     ''');
@@ -410,6 +411,11 @@ class DatabaseHelper {
     if (oldVersion < 14) {
       try {
         await db.execute('ALTER TABLE customer_loyalty_redemptions ADD COLUMN sale_id INTEGER');
+      } catch (_) {}
+    }
+    if (oldVersion < 15) {
+      try {
+        await db.execute('ALTER TABLE sale_payments ADD COLUMN fee_amount REAL NOT NULL DEFAULT 0.0');
       } catch (_) {}
     }
   }

@@ -51,6 +51,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
   late final TextEditingController _extraProfitController;
   late String _status;
   late final Map<int, CartItem> _items;
+  late final Map<int, CartItem> _giftItems;
   late final Map<int, int> _originalQty;
   bool _isSaving = false;
 
@@ -64,21 +65,32 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
       text: s.extraProfit > 0 ? s.extraProfit.toStringAsFixed(s.extraProfit % 1 == 0 ? 0 : 2) : '',
     );
     _status = s.status;
-    _originalQty = {for (final i in s.items) i.productId: i.quantity};
+    _originalQty = {};
+    for (final i in s.items) {
+      _originalQty[i.productId] = (_originalQty[i.productId] ?? 0) + i.quantity;
+    }
     final productsById = ref.read(productProvider).productsById;
-    _items = {
-      for (final i in s.items)
-        i.productId: CartItem(
-          productId: i.productId,
-          productName: i.productName,
-          unitPrice: i.unitPrice,
-          maxStock: (productsById[i.productId]?.stock ?? 0) + i.quantity,
-          quantity: i.quantity,
-          bundleQuantity: productsById[i.productId]?.bundleQuantity,
-          bundlePrice: productsById[i.productId]?.bundlePrice,
-        ),
-    };
+    _items = {};
+    _giftItems = {};
+    for (final i in s.items) {
+      final maxStock = (productsById[i.productId]?.stock ?? 0) + (_originalQty[i.productId] ?? 0);
+      final target = i.unitPrice <= 0 ? _giftItems : _items;
+      final existing = target[i.productId];
+      target[i.productId] = CartItem(
+        productId: i.productId,
+        productName: existing?.productName ?? i.productName,
+        unitPrice: i.unitPrice,
+        maxStock: maxStock,
+        quantity: (existing?.quantity ?? 0) + i.quantity,
+        bundleQuantity: i.unitPrice > 0 ? productsById[i.productId]?.bundleQuantity : null,
+        bundlePrice: i.unitPrice > 0 ? productsById[i.productId]?.bundlePrice : null,
+      );
+    }
   }
+
+  int _maxTotalFor(int productId) => (ref.read(productProvider).productsById[productId]?.stock ?? 0) + (_originalQty[productId] ?? 0);
+
+  int _usedQty(int productId) => (_items[productId]?.quantity ?? 0) + (_giftItems[productId]?.quantity ?? 0);
 
   @override
   void dispose() {
@@ -96,7 +108,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
   Future<void> _addProductPicker() async {
     final productsById = ref.read(productProvider).productsById;
     final available = productsById.values
-        .where((p) => p.id != null && !_items.containsKey(p.id) && (p.stock + (_originalQty[p.id] ?? 0)) > 0)
+        .where((p) => p.id != null && !_items.containsKey(p.id) && (_maxTotalFor(p.id!) - _usedQty(p.id!)) > 0)
         .toList();
     if (available.isEmpty) {
       SnackBarFormat().show(context, 'No hay más productos disponibles para agregar.');
@@ -107,7 +119,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
       title: 'Agregar producto a la venta',
       products: available,
       subtitleBuilder: (p) =>
-          '${widget.currencyFormatter.format(p.salePrice)} · Stock: ${p.stock + (_originalQty[p.id] ?? 0)}',
+          '${widget.currencyFormatter.format(p.salePrice)} · Stock: ${_maxTotalFor(p.id!) - _usedQty(p.id!)}',
     );
     if (picked?.id == null || !mounted) return;
     setState(() {
@@ -115,7 +127,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
         productId: picked.id!,
         productName: picked.name,
         unitPrice: picked.salePrice,
-        maxStock: picked.stock + (_originalQty[picked.id] ?? 0),
+        maxStock: _maxTotalFor(picked.id!),
         quantity: 1,
         bundleQuantity: picked.bundleQuantity,
         bundlePrice: picked.bundlePrice,
@@ -125,7 +137,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || widget.sale.id == null) return;
-    if (_items.isEmpty) {
+    if (_items.isEmpty && _giftItems.isEmpty) {
       SnackBarFormat().show(context, 'La venta debe tener al menos un producto.', isError: true);
       return;
     }
@@ -156,7 +168,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
           discountAmount: eval.comboSavings + eval.bundleSavings + eventDiscount,
           discountSummary: summary,
           extraProfit: extraProfit,
-          items: _items.values.toList(),
+          items: [..._items.values, ..._giftItems.values],
         );
 
     if (!mounted) return;
@@ -193,7 +205,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
               hintText: 'Cliente general',
               prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.user, size: 18)),
             ),
-            validator: (val) => requiresCustomer ? AppValidators.requiredText(val, 'Indica el nombre del cliente') : null,
+            validator: (val) => requiresCustomer ? AppValidators.requiredText(val, 'Indica el cliente') : null,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text('Entrega', style: context.textTheme.labelMedium),
@@ -277,13 +289,14 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
                       icon: AppIcon(
                         AppIcons.plus,
                         size: 18,
-                        color: item.quantity >= item.maxStock
+                        color: _usedQty(item.productId) >= _maxTotalFor(item.productId)
                             ? context.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
                             : context.colorScheme.onSurface,
                       ),
                       onPressed: () {
-                        if (item.quantity >= item.maxStock) {
-                          SnackBarFormat().show(context, 'Stock máximo disponible: ${item.maxStock}.', isError: true);
+                        final maxAllowed = _maxTotalFor(item.productId);
+                        if (_usedQty(item.productId) >= maxAllowed) {
+                          SnackBarFormat().show(context, 'Stock máximo disponible: $maxAllowed.', isError: true);
                           return;
                         }
                         setState(() => _items[entry.key] = item.copyWith(quantity: item.quantity + 1));
@@ -294,6 +307,63 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
               );
             }),
             Divider(height: 1, color: AppColor.divider(context)),
+          ],
+          if (_giftItems.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text('Regalos / cortesías', style: context.textTheme.labelMedium),
+            const SizedBox(height: AppSpacing.xxs),
+            for (final entry in _giftItems.entries) ...[
+              Builder(builder: (_) {
+                final gift = entry.value;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(gift.productName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.textTheme.bodyMedium),
+                            Text(widget.currencyFormatter.format(0), style: context.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: AppIcon(AppIcons.minus, size: 17, color: context.colorScheme.error),
+                        onPressed: () => setState(() {
+                          if (gift.quantity <= 1) {
+                            _giftItems.remove(entry.key);
+                          } else {
+                            _giftItems[entry.key] = gift.copyWith(quantity: gift.quantity - 1);
+                          }
+                        }),
+                      ),
+                      Text('${gift.quantity}', style: context.textTheme.titleSmall),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: AppIcon(
+                          AppIcons.plus,
+                          size: 18,
+                          color: _usedQty(gift.productId) >= _maxTotalFor(gift.productId)
+                              ? context.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
+                              : context.colorScheme.onSurface,
+                        ),
+                        onPressed: () {
+                          final maxAllowed = _maxTotalFor(gift.productId);
+                          if (_usedQty(gift.productId) >= maxAllowed) {
+                            SnackBarFormat().show(context, 'Stock máximo disponible: $maxAllowed.', isError: true);
+                            return;
+                          }
+                          setState(() => _giftItems[entry.key] = gift.copyWith(quantity: gift.quantity + 1));
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              Divider(height: 1, color: AppColor.divider(context)),
+            ],
           ],
           const SizedBox(height: AppSpacing.xs),
           ButtonFormat(
@@ -325,7 +395,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
             controller: _extraProfitController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
-              hintText: 'Ej: 30 (sobreprecio sin editar catálogo)',
+              hintText: 'Ej: 30.00',
               prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.dollar, size: 18)),
             ),
             onChanged: (_) => setState(() {}),
@@ -337,7 +407,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
           TextFieldFormat(
             controller: _notesController,
             decoration: const InputDecoration(
-              hintText: 'Ej: Sin cebolla, entregar a las 3 pm',
+              hintText: 'Ej: Sin cebolla',
               prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.note, size: 18)),
             ),
           ),
