@@ -22,7 +22,7 @@ void main() async {
   const secureStorage = FlutterSecureStorage();
   await Supabase.initialize(
     url: AppEnv.supabaseUrl,
-    anonKey: AppEnv.supabasePublishableKey,
+    publishableKey: AppEnv.supabasePublishableKey,
     authOptions: FlutterAuthClientOptions(
       localStorage: SecureLocalStorage(secureStorage),
     ),

@@ -12,7 +12,6 @@ import '../../../../core/widgets/layout/scaffold_format.dart';
 import '../../../../core/widgets/navigation/main_navigation_screen.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
 import '../../../customers/presentation/providers/customer_provider.dart';
-import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../products/presentation/providers/product_riverpod.dart';
 import '../../../sales/presentation/providers/sale_riverpod.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
@@ -78,7 +77,6 @@ class _AuthGateState extends ConsumerState<AuthGate> with WidgetsBindingObserver
           await ref.read(customerProvider.notifier).loadCustomers();
           await ref.read(saleProvider.notifier).loadEvents();
           await ref.read(saleProvider.notifier).loadSalesHistory();
-          await syncAppNotifications(ref);
           if (mounted) {
             SnackBarFormat().show(context, 'Tus datos se restauraron desde la nube.');
           }

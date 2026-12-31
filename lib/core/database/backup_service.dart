@@ -35,10 +35,18 @@ class BackupService {
       final docsDir = await getApplicationDocumentsDirectory();
       final imagesDir = Directory(p.join(docsDir.path, 'product_images'));
       if (await imagesDir.exists()) {
-        await for (final entity in imagesDir.list(followLinks: false)) {
-          if (entity is! File) continue;
-          final bytes = await entity.readAsBytes();
-          archive.addFile(ArchiveFile('$_imagesPrefix${p.basename(entity.path)}', bytes.length, bytes));
+        // Empaqueta únicamente fotos referenciadas por los productos de la cuenta activa
+        final db = await DatabaseHelper.instance.database;
+        final imgRows = await db.query('products', columns: ['image_path'], where: "image_path IS NOT NULL AND image_path != ''");
+        final activeNames = {
+          for (final r in imgRows)
+            if ((r['image_path'] as String?)?.isNotEmpty == true) p.basename(r['image_path'] as String),
+        };
+        for (final fileName in activeNames) {
+          final imgFile = File(p.join(imagesDir.path, fileName));
+          if (!await imgFile.exists()) continue;
+          final bytes = await imgFile.readAsBytes();
+          archive.addFile(ArchiveFile('$_imagesPrefix$fileName', bytes.length, bytes));
         }
       }
 
@@ -97,7 +105,7 @@ class BackupService {
       if (filePath == null) return const Failure('No se pudo leer el archivo seleccionado.');
 
       final zipBytes = await File(filePath).readAsBytes();
-      return restoreBackupBytes(zipBytes);
+      return await restoreBackupBytes(zipBytes);
     } catch (_) {
       return const Failure('No se pudo restaurar el respaldo. Verifica que el archivo ZIP sea válido.');
     }

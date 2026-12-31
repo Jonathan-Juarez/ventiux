@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -5,16 +6,46 @@ import 'package:sqflite/sqflite.dart';
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  static const _legacyFileName = 'food_sales.db';
+  String _dbFileName = _legacyFileName;
 
   DatabaseHelper._init();
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('food_sales.db');
+    _database = await _initDB(_dbFileName);
     return _database!;
   }
 
-  Future<String> get databaseFilePath async => join(await getDatabasesPath(), 'food_sales.db');
+  Future<String> get databaseFilePath async => join(await getDatabasesPath(), _dbFileName);
+
+  // Aísla una base de datos SQLite por cuenta migrando el archivo previo una sola vez
+  Future<void> switchUser(String? userId) async {
+    final safeId = (userId ?? '').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    final targetName = safeId.isEmpty ? _legacyFileName : 'food_sales_$safeId.db';
+    if (targetName == _dbFileName) return;
+
+    await closeDatabase();
+    if (safeId.isNotEmpty) {
+      final dbDir = await getDatabasesPath();
+      final legacyFile = File(join(dbDir, _legacyFileName));
+      final targetFile = File(join(dbDir, targetName));
+      if (!await targetFile.exists() && await legacyFile.exists()) {
+        await legacyFile.rename(targetFile.path);
+      }
+    }
+    _dbFileName = targetName;
+  }
+
+  Future<void> deleteUserDatabase(String userId) async {
+    final safeId = userId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    if (safeId.isEmpty) return;
+    final targetName = 'food_sales_$safeId.db';
+    if (_dbFileName == targetName) await closeDatabase();
+    final dbDir = await getDatabasesPath();
+    final targetFile = File(join(dbDir, targetName));
+    if (await targetFile.exists()) await targetFile.delete();
+  }
 
   Future<void> closeDatabase() async {
     await _database?.close();
@@ -24,7 +55,7 @@ class DatabaseHelper {
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
-    return openDatabase(path, version: 12, onCreate: _createDB, onUpgrade: _onUpgrade);
+    return openDatabase(path, version: 14, onCreate: _createDB, onUpgrade: _onUpgrade);
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -43,6 +74,8 @@ class DatabaseHelper {
         image_path TEXT,
         bundle_quantity INTEGER,
         bundle_price REAL,
+        loyalty_goal INTEGER,
+        loyalty_reward TEXT,
         is_active INTEGER NOT NULL DEFAULT 1
       )
     ''');
@@ -155,6 +188,21 @@ class DatabaseHelper {
         name TEXT NOT NULL,
         phone TEXT,
         created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE customer_loyalty_redemptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        sale_id INTEGER,
+        units_redeemed INTEGER NOT NULL,
+        reward_note TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
+        FOREIGN KEY (sale_id) REFERENCES sales (id) ON DELETE CASCADE
       )
     ''');
 
@@ -334,6 +382,34 @@ class DatabaseHelper {
     if (oldVersion < 12) {
       try {
         await db.execute('ALTER TABLE sales ADD COLUMN extra_profit REAL NOT NULL DEFAULT 0.0');
+      } catch (_) {}
+    }
+
+    if (oldVersion < 13) {
+      for (final sql in [
+        'ALTER TABLE products ADD COLUMN loyalty_goal INTEGER',
+        'ALTER TABLE products ADD COLUMN loyalty_reward TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } catch (_) {}
+      }
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS customer_loyalty_redemptions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          customer_id INTEGER NOT NULL,
+          product_id INTEGER NOT NULL,
+          units_redeemed INTEGER NOT NULL,
+          reward_note TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE,
+          FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+        )
+      ''');
+    }
+    if (oldVersion < 14) {
+      try {
+        await db.execute('ALTER TABLE customer_loyalty_redemptions ADD COLUMN sale_id INTEGER');
       } catch (_) {}
     }
   }

@@ -5,6 +5,11 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_env.dart';
+import '../../../../core/database/database_helper.dart';
+import '../../../customers/presentation/providers/customer_provider.dart';
+import '../../../products/presentation/providers/product_riverpod.dart';
+import '../../../sales/presentation/providers/sale_riverpod.dart';
+import '../../../settings/presentation/providers/settings_provider.dart';
 
 const _cachedSubKey = 'ventiux_cached_subscription';
 const _secureStorage = FlutterSecureStorage();
@@ -120,8 +125,17 @@ class AuthSubscriptionNotifier extends Notifier<AuthSubscriptionState> {
     }
   }
 
+  Future<void> _activateUserScope(String? userId) async {
+    await DatabaseHelper.instance.switchUser(userId);
+    await ref.read(settingsProvider.notifier).switchUser(userId);
+    ref.invalidate(productProvider);
+    ref.invalidate(customerProvider);
+    ref.invalidate(saleProvider);
+  }
+
   Future<void> _bootstrap(User user) async {
     try {
+      await _activateUserScope(user.id);
       final cached = await _readCachedSubscription();
       state = state.copyWith(
         isInitializing: false,
@@ -179,6 +193,7 @@ class AuthSubscriptionNotifier extends Notifier<AuthSubscriptionState> {
         state = state.copyWith(isBusy: false, errorMessage: 'No se pudo iniciar sesión.');
         return;
       }
+      await _activateUserScope(user.id);
       state = state.copyWith(userId: user.id, email: user.email);
       await refreshSubscription();
     } catch (_) {
@@ -242,7 +257,35 @@ class AuthSubscriptionNotifier extends Notifier<AuthSubscriptionState> {
       await _client.auth.signOut();
     } catch (_) {}
     await _secureStorage.delete(key: _cachedSubKey);
+    await _activateUserScope(null);
     state = const AuthSubscriptionState(isInitializing: false);
+  }
+
+  // Elimina cuenta en Supabase, copia en nube, suscripción Stripe y datos locales
+  Future<bool> deleteAccountPermanently() async {
+    final userId = state.userId;
+    if (userId == null) return false;
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      final res = await _client.functions.invoke('delete-account');
+      if (res.status != 200) {
+        state = state.copyWith(
+          isBusy: false,
+          errorMessage: 'No se pudo eliminar la cuenta. Verifica tu conexión e intenta de nuevo.',
+        );
+        return false;
+      }
+      await DatabaseHelper.instance.deleteUserDatabase(userId);
+      await ref.read(settingsProvider.notifier).clearUserPrefs(userId);
+      await signOut();
+      return true;
+    } catch (_) {
+      state = state.copyWith(
+        isBusy: false,
+        errorMessage: 'No se pudo eliminar la cuenta. Verifica tu conexión e intenta de nuevo.',
+      );
+      return false;
+    }
   }
 }
 

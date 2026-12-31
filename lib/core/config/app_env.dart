@@ -10,11 +10,12 @@ abstract final class AppEnv {
   );
   static const String stripePaymentLink = String.fromEnvironment(
     'STRIPE_PAYMENT_LINK',
-    defaultValue: 'https://buy.stripe.com/test_4gM9AV2u00xecjd69a1Nu03',
+    defaultValue: 'https://buy.stripe.com/4gM5kFfgMbbSdnh4121Nu00',
   );
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '849326374745-4cvahd75tnvooe1io5i829bgk3e18nrs.apps.googleusercontent.com',
+    defaultValue:
+        '849326374745-4cvahd75tnvooe1io5i829bgk3e18nrs.apps.googleusercontent.com',
   );
   static const int offlineGraceDays = 7;
 }

@@ -13,48 +13,79 @@ const _lastBackupKey = 'settings_last_backup_at';
 const _cloudBackupFreqKey = 'settings_cloud_backup_freq_days';
 const _lastCloudBackupKey = 'settings_last_cloud_backup_at';
 
-// Persiste preferencias del vendedor en SharedPreferences
+// Persiste preferencias del vendedor aisladas por cuenta en SharedPreferences
 class SettingsNotifier extends Notifier<AppSettings> {
+  String _userPrefix = '';
+
   @override
   AppSettings build() {
     _load();
     return const AppSettings();
   }
 
+  String _k(String base) => _userPrefix.isEmpty ? base : '${_userPrefix}_$base';
+
+  Future<void> switchUser(String? userId) async {
+    final safeId = (userId ?? '').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    _userPrefix = safeId;
+    await _load();
+  }
+
+  Future<void> clearUserPrefs(String userId) async {
+    final safeId = userId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    if (safeId.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    for (final base in [
+      _businessKey,
+      _businessLogoKey,
+      _bankKey,
+      _holderKey,
+      _accountKey,
+      _minStockKey,
+      _firstUsedKey,
+      _lastBackupKey,
+      _cloudBackupFreqKey,
+      _lastCloudBackupKey,
+    ]) {
+      await prefs.remove('${safeId}_$base');
+    }
+    if (_userPrefix == safeId) state = const AppSettings();
+  }
+
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     state = AppSettings(
-      businessName: prefs.getString(_businessKey) ?? '',
-      businessLogoPath: prefs.getString(_businessLogoKey) ?? '',
-      bankName: prefs.getString(_bankKey) ?? '',
-      accountHolder: prefs.getString(_holderKey) ?? '',
-      transferAccount: prefs.getString(_accountKey) ?? '',
-      defaultMinStock: prefs.getInt(_minStockKey) ?? 5,
-      firstUsedAt: DateTime.tryParse(prefs.getString(_firstUsedKey) ?? ''),
-      lastBackupAt: DateTime.tryParse(prefs.getString(_lastBackupKey) ?? ''),
-      cloudBackupFrequencyDays: prefs.getInt(_cloudBackupFreqKey) ?? 1,
-      lastCloudBackupAt: DateTime.tryParse(prefs.getString(_lastCloudBackupKey) ?? ''),
+      businessName: prefs.getString(_k(_businessKey)) ?? '',
+      businessLogoPath: prefs.getString(_k(_businessLogoKey)) ?? '',
+      bankName: prefs.getString(_k(_bankKey)) ?? '',
+      accountHolder: prefs.getString(_k(_holderKey)) ?? '',
+      transferAccount: prefs.getString(_k(_accountKey)) ?? '',
+      defaultMinStock: prefs.getInt(_k(_minStockKey)) ?? 5,
+      firstUsedAt: DateTime.tryParse(prefs.getString(_k(_firstUsedKey)) ?? ''),
+      lastBackupAt: DateTime.tryParse(prefs.getString(_k(_lastBackupKey)) ?? ''),
+      cloudBackupFrequencyDays: prefs.getInt(_k(_cloudBackupFreqKey)) ?? 1,
+      lastCloudBackupAt: DateTime.tryParse(prefs.getString(_k(_lastCloudBackupKey)) ?? ''),
     );
   }
 
   Future<void> save(AppSettings updated) async {
     state = updated;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_businessKey, updated.businessName);
-    await prefs.setString(_businessLogoKey, updated.businessLogoPath);
-    await prefs.setString(_bankKey, updated.bankName);
-    await prefs.setString(_holderKey, updated.accountHolder);
-    await prefs.setString(_accountKey, updated.transferAccount);
-    await prefs.setInt(_minStockKey, updated.defaultMinStock);
+    await prefs.setString(_k(_businessKey), updated.businessName);
+    await prefs.setString(_k(_businessLogoKey), updated.businessLogoPath);
+    await prefs.setString(_k(_bankKey), updated.bankName);
+    await prefs.setString(_k(_holderKey), updated.accountHolder);
+    await prefs.setString(_k(_accountKey), updated.transferAccount);
+    await prefs.setInt(_k(_minStockKey), updated.defaultMinStock);
     if (updated.firstUsedAt != null) {
-      await prefs.setString(_firstUsedKey, updated.firstUsedAt!.toIso8601String());
+      await prefs.setString(_k(_firstUsedKey), updated.firstUsedAt!.toIso8601String());
     }
     if (updated.lastBackupAt != null) {
-      await prefs.setString(_lastBackupKey, updated.lastBackupAt!.toIso8601String());
+      await prefs.setString(_k(_lastBackupKey), updated.lastBackupAt!.toIso8601String());
     }
-    await prefs.setInt(_cloudBackupFreqKey, updated.cloudBackupFrequencyDays);
+    await prefs.setInt(_k(_cloudBackupFreqKey), updated.cloudBackupFrequencyDays);
     if (updated.lastCloudBackupAt != null) {
-      await prefs.setString(_lastCloudBackupKey, updated.lastCloudBackupAt!.toIso8601String());
+      await prefs.setString(_k(_lastCloudBackupKey), updated.lastCloudBackupAt!.toIso8601String());
     }
   }
 

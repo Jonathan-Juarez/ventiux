@@ -56,7 +56,7 @@ class CloudBackupService {
 
     try {
       final bytes = await Supabase.instance.client.storage.from(_bucket).download(path);
-      return BackupService.restoreBackupBytes(bytes);
+      return await BackupService.restoreBackupBytes(bytes);
     } on StorageException catch (e) {
       if (e.statusCode == '404' || e.message.toLowerCase().contains('not found')) {
         return const Failure('Aún no tienes una copia guardada en la nube.');
