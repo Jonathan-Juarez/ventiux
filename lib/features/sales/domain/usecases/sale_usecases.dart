@@ -69,6 +69,7 @@ class RegisterSaleUseCase {
     required String status,
     String? notes,
     required List<CartItem> items,
+    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) =>
       _repository.registerSale(
         eventId: eventId,
@@ -83,6 +84,7 @@ class RegisterSaleUseCase {
         status: status,
         notes: notes,
         items: items,
+        loyaltyGifts: loyaltyGifts,
       );
 }
 

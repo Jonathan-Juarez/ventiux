@@ -512,6 +512,7 @@ class SaleNotifier extends Notifier<SaleState> {
     double extraProfit = 0.0,
     double? initialPaidAmount,
     String? notes,
+    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) async {
     if (state.cartItems.isEmpty) return null;
     final safeExtra = extraProfit > 0 ? extraProfit : 0.0;
@@ -528,6 +529,7 @@ class SaleNotifier extends Notifier<SaleState> {
       status: status,
       notes: notes,
       items: state.cartItems.values.toList(),
+      loyaltyGifts: loyaltyGifts,
     );
     switch (result) {
       case Success(:final data):
@@ -538,6 +540,44 @@ class SaleNotifier extends Notifier<SaleState> {
       case Failure(:final message):
         _setError(message);
         return null;
+    }
+  }
+
+  // Registra un ticket de cortesía por $0.00 descontando stock y sellos en una sola transacción
+  Future<bool> redeemLoyaltyGiftTicket({
+    required int customerId,
+    required String customerName,
+    required int productId,
+    required String productName,
+    required int unitsRedeemed,
+    String? rewardNote,
+  }) async {
+    final result = await ref.read(registerSaleUseCaseProvider)(
+      eventId: state.selectedEvent?.id,
+      customerId: customerId,
+      customerName: customerName,
+      totalAmount: 0.0,
+      discountAmount: 0.0,
+      paymentMethod: 'Cortesía',
+      status: 'Entregado',
+      notes: rewardNote?.isNotEmpty == true ? 'Regalo de lealtad: $rewardNote' : 'Regalo de lealtad',
+      items: const [],
+      loyaltyGifts: [
+        (
+          productId: productId,
+          productName: productName,
+          giftQty: 1,
+          unitsRedeemed: unitsRedeemed,
+          rewardNote: rewardNote,
+        ),
+      ],
+    );
+    switch (result) {
+      case Success():
+        await loadSalesHistory();
+        return true;
+      case Failure(:final message):
+        return _setError(message);
     }
   }
 

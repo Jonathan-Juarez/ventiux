@@ -9,7 +9,6 @@ import '../../../../core/widgets/layout/container_format.dart';
 import '../../../../core/widgets/layout/scaffold_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
-import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../sales/presentation/providers/sale_riverpod.dart';
 import '../../../sales/presentation/widgets/cart_summary_bar.dart';
 import '../../../sales/presentation/widgets/checkout_sheet.dart';
@@ -50,8 +49,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ref
             .read(saleProvider.notifier)
             .setActiveCombos(ref.read(productProvider).combos);
-        syncAppNotifications(ref);
-      }
+        }
     });
   }
 
@@ -105,8 +103,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   note: note,
                 );
             if (!mounted) return;
-            if (ok) syncAppNotifications(ref);
-            SnackBarFormat().show(
+                    SnackBarFormat().show(
               context,
               ok
                   ? 'Se agregaron $quantityAdded ${product.unit} al stock.'
@@ -120,8 +117,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             .read(productProvider.notifier)
             .updateProduct(product.copyWith(stock: newStock));
         if (!mounted) return;
-        if (ok) syncAppNotifications(ref);
-        SnackBarFormat().show(
+            SnackBarFormat().show(
           context,
           ok
               ? 'Stock corregido a $newStock ${product.unit}.'

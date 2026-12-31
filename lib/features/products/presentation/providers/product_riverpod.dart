@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/combo.dart';
 import '../../domain/entities/product.dart';
@@ -167,3 +168,58 @@ class ProductNotifier extends Notifier<ProductState> {
 }
 
 final productProvider = NotifierProvider<ProductNotifier, ProductState>(ProductNotifier.new);
+
+const _savedCategoriesKey = 'product_saved_categories';
+const _defaultCategories = [
+  'Alimentos',
+  'Bebidas',
+  'Postres',
+  'Libros',
+  'Artesanías',
+  'Ropa',
+  'Tecnología',
+];
+
+// Gestiona las sugerencias de categorías guardadas localmente
+class SavedCategoriesNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    Future.microtask(_load);
+    return List<String>.from(_defaultCategories);
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getStringList(_savedCategoriesKey);
+    if (stored != null) {
+      state = stored;
+      return;
+    }
+    final merged = <String>[..._defaultCategories];
+    for (final existing in ref.read(productProvider).availableCategories) {
+      if (existing.trim().isNotEmpty && !merged.any((c) => c.toLowerCase() == existing.toLowerCase())) {
+        merged.add(existing);
+      }
+    }
+    state = merged;
+  }
+
+  Future<void> add(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty) return;
+    if (state.any((c) => c.toLowerCase() == clean.toLowerCase())) return;
+    final updated = [...state, clean];
+    state = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_savedCategoriesKey, updated);
+  }
+
+  Future<void> remove(String name) async {
+    final updated = state.where((c) => c.toLowerCase() != name.toLowerCase()).toList();
+    state = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_savedCategoriesKey, updated);
+  }
+}
+
+final savedCategoriesProvider = NotifierProvider<SavedCategoriesNotifier, List<String>>(SavedCategoriesNotifier.new);

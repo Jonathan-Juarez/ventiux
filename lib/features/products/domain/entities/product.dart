@@ -15,6 +15,8 @@ class Product extends Equatable {
   final String? imagePath;
   final int? bundleQuantity;
   final double? bundlePrice;
+  final int? loyaltyGoal;
+  final String? loyaltyReward;
   final bool isActive;
 
   const Product({
@@ -31,11 +33,14 @@ class Product extends Equatable {
     this.imagePath,
     this.bundleQuantity,
     this.bundlePrice,
+    this.loyaltyGoal,
+    this.loyaltyReward,
     this.isActive = true,
   });
 
   bool get isLowStock => stock <= minStock;
   bool get hasBundle => bundleQuantity != null && bundleQuantity! >= 2 && bundlePrice != null && bundlePrice! > 0;
+  bool get hasLoyaltyCard => loyaltyGoal != null && loyaltyGoal! >= 2;
 
   Product copyWith({
     int? id,
@@ -53,6 +58,9 @@ class Product extends Equatable {
     int? bundleQuantity,
     double? bundlePrice,
     bool clearBundle = false,
+    int? loyaltyGoal,
+    String? loyaltyReward,
+    bool clearLoyalty = false,
     bool? isActive,
   }) {
     return Product(
@@ -69,10 +77,12 @@ class Product extends Equatable {
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       bundleQuantity: clearBundle ? null : (bundleQuantity ?? this.bundleQuantity),
       bundlePrice: clearBundle ? null : (bundlePrice ?? this.bundlePrice),
+      loyaltyGoal: clearLoyalty ? null : (loyaltyGoal ?? this.loyaltyGoal),
+      loyaltyReward: clearLoyalty ? null : (loyaltyReward ?? this.loyaltyReward),
       isActive: isActive ?? this.isActive,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, description, category, costPrice, salePrice, stock, minStock, unit, barcode, imagePath, bundleQuantity, bundlePrice, isActive];
+  List<Object?> get props => [id, name, description, category, costPrice, salePrice, stock, minStock, unit, barcode, imagePath, bundleQuantity, bundlePrice, loyaltyGoal, loyaltyReward, isActive];
 }

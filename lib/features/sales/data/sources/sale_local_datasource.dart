@@ -153,6 +153,7 @@ class SaleLocalDataSource {
     required String status,
     String? notes,
     required List<CartItem> items,
+    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) async {
     try {
       final db = await _dbHelper.database;
@@ -189,6 +190,37 @@ class SaleLocalDataSource {
               'UPDATE products SET stock = stock - ? WHERE id = ?',
               [item.quantity, item.productId],
             );
+          }
+        }
+
+        for (final gift in loyaltyGifts) {
+          if (gift.giftQty <= 0) continue;
+          final productRows = await txn.query('products', columns: ['cost_price'], where: 'id = ?', whereArgs: [gift.productId]);
+          final unitCost = productRows.isNotEmpty ? ((productRows.first['cost_price'] as num?)?.toDouble() ?? 0.0) : 0.0;
+          await txn.insert('sale_items', {
+            'sale_id': id,
+            'product_id': gift.productId,
+            'product_name': '${gift.productName} (Regalo)',
+            'quantity': gift.giftQty,
+            'unit_price': 0.0,
+            'unit_cost': unitCost,
+            'subtotal': 0.0,
+          });
+          if (status != 'Pedido') {
+            await txn.rawUpdate(
+              'UPDATE products SET stock = stock - ? WHERE id = ?',
+              [gift.giftQty, gift.productId],
+            );
+          }
+          if (customerId != null && gift.unitsRedeemed > 0) {
+            await txn.insert('customer_loyalty_redemptions', {
+              'customer_id': customerId,
+              'product_id': gift.productId,
+              'sale_id': id,
+              'units_redeemed': gift.unitsRedeemed,
+              'reward_note': gift.rewardNote,
+              'created_at': nowIso,
+            });
           }
         }
 
@@ -384,10 +416,11 @@ class SaleLocalDataSource {
     try {
       final db = await _dbHelper.database;
       await db.transaction((txn) async {
-        final rows = await txn.query('sales', columns: ['status'], where: 'id = ?', whereArgs: [saleId]);
+        final rows = await txn.query('sales', columns: ['status', 'customer_id'], where: 'id = ?', whereArgs: [saleId]);
         final previousStatus = rows.isNotEmpty ? (rows.first['status'] as String?) : null;
+        final customerId = rows.isNotEmpty ? (rows.first['customer_id'] as int?) : null;
+        final items = await txn.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
         if (previousStatus != 'Pedido') {
-          final items = await txn.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
           for (final it in items) {
             await txn.rawUpdate(
               'UPDATE products SET stock = stock + ? WHERE id = ?',
@@ -395,8 +428,36 @@ class SaleLocalDataSource {
             );
           }
         }
+        await txn.delete('customer_loyalty_redemptions', where: 'sale_id = ?', whereArgs: [saleId]);
         await txn.delete('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
         await txn.delete('sales', where: 'id = ?', whereArgs: [saleId]);
+
+        // Recorta canjes de lealtad excedentes si la venta eliminada dejó menos unidades compradas
+        if (customerId != null && previousStatus != 'Pedido') {
+          final productIds = {for (final it in items) (it['product_id'] as num).toInt()};
+          for (final pid in productIds) {
+            final boughtRes = await txn.rawQuery('''
+              SELECT COALESCE(SUM(si.quantity), 0) AS total
+              FROM sale_items si
+              INNER JOIN sales s ON s.id = si.sale_id
+              WHERE s.customer_id = ? AND si.product_id = ? AND s.status != 'Pedido' AND si.unit_price > 0
+            ''', [customerId, pid]);
+            final boughtTotal = (boughtRes.first['total'] as num?)?.toInt() ?? 0;
+            final redemptions = await txn.query(
+              'customer_loyalty_redemptions',
+              where: 'customer_id = ? AND product_id = ?',
+              whereArgs: [customerId, pid],
+              orderBy: 'id DESC',
+            );
+            var redeemedTotal = redemptions.fold<int>(0, (s, r) => s + ((r['units_redeemed'] as num?)?.toInt() ?? 0));
+            for (final r in redemptions) {
+              if (redeemedTotal <= boughtTotal) break;
+              final units = (r['units_redeemed'] as num?)?.toInt() ?? 0;
+              await txn.delete('customer_loyalty_redemptions', where: 'id = ?', whereArgs: [r['id']]);
+              redeemedTotal -= units;
+            }
+          }
+        }
       });
       return const Success(null);
     } catch (_) {

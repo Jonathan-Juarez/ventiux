@@ -57,6 +57,37 @@ class CustomerNotifier extends Notifier<List<Customer>> {
       Failure() => const [],
     };
   }
+
+  Future<List<CustomerLoyaltyProgress>> getCustomerLoyalty(Customer customer) async {
+    final result = await ref.read(customerDataSourceProvider).getLoyaltyProgressForCustomer(customer);
+    return switch (result) {
+      Success(:final data) => data,
+      Failure() => const [],
+    };
+  }
+
+  Future<bool> redeemLoyaltyReward({
+    required int customerId,
+    required int productId,
+    required int unitsRedeemed,
+    String? rewardNote,
+  }) async {
+    final result = await ref.read(customerDataSourceProvider).redeemLoyaltyReward(
+          customerId: customerId,
+          productId: productId,
+          unitsRedeemed: unitsRedeemed,
+          rewardNote: rewardNote,
+        );
+    return result is Success;
+  }
+
+  Future<bool> undoLastRedemption({required int customerId, required int productId}) async {
+    final result = await ref.read(customerDataSourceProvider).undoLastRedemption(
+          customerId: customerId,
+          productId: productId,
+        );
+    return result is Success;
+  }
 }
 
 final customerProvider = NotifierProvider<CustomerNotifier, List<Customer>>(CustomerNotifier.new);

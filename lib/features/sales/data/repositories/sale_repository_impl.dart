@@ -64,6 +64,7 @@ class SaleRepositoryImpl implements ISaleRepository {
     required String status,
     String? notes,
     required List<CartItem> items,
+    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   }) =>
       _localDataSource.registerSale(
         eventId: eventId,
@@ -78,6 +79,7 @@ class SaleRepositoryImpl implements ISaleRepository {
         status: status,
         notes: notes,
         items: items,
+        loyaltyGifts: loyaltyGifts,
       );
 
   @override

@@ -16,6 +16,7 @@ class TicketDetailsSheet {
     required Sale sale,
     bool canDeliver = true,
     Map<int, int> stockByProductId = const {},
+    Map<int, int> loyaltyGoalByProductId = const {},
     required NumberFormat currencyFormatter,
     required VoidCallback onViewReceipt,
     required VoidCallback onRegisterPayment,
@@ -131,6 +132,7 @@ class TicketDetailsSheet {
               builder: (_) {
                 final available = stockByProductId[item.productId] ?? 0;
                 final missing = sale.isPedido ? item.quantity - available : 0;
+                final loyaltyGoal = loyaltyGoalByProductId[item.productId] ?? 0;
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(
@@ -150,6 +152,11 @@ class TicketDetailsSheet {
                               Text(
                                 available <= 0 ? 'Sin stock' : 'Faltan $missing',
                                 style: ctx.textTheme.labelSmall?.copyWith(color: AppColor.orderDot(ctx)),
+                              ),
+                            if (!sale.isPedido && loyaltyGoal >= 2 && sale.customerId != null && item.unitPrice > 0)
+                              Text(
+                                '+${item.quantity} ${item.quantity == 1 ? "sello" : "sellos"} de lealtad',
+                                style: ctx.textTheme.labelSmall?.copyWith(color: ctx.colorScheme.primary),
                               ),
                           ],
                         ),

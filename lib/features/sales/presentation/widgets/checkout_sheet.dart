@@ -10,8 +10,10 @@ import '../../../../core/widgets/controls/text_field_format.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
+import '../../../customers/data/sources/customer_local_datasource.dart';
+import '../../../customers/domain/entities/customer.dart';
 import '../../../customers/presentation/providers/customer_provider.dart';
-import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../products/presentation/providers/product_riverpod.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../providers/sale_riverpod.dart';
 import 'cash_change_calculator.dart';
@@ -60,6 +62,7 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
   String _paymentMode = 'Contado';
   int? _selectedCustomerId;
   bool _isSubmitting = false;
+  final Map<int, int> _appliedGiftsByProduct = {};
 
   @override
   void initState() {
@@ -91,6 +94,47 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
 
   bool get _requiresCustomer => _status != 'Entregado' || _paymentMode != 'Contado';
 
+  Customer? _resolvedCustomer(List<Customer> customers) {
+    if (_selectedCustomerId != null) {
+      for (final c in customers) {
+        if (c.id == _selectedCustomerId) return c;
+      }
+    }
+    final normalized = _customerController.text.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    for (final c in customers) {
+      if (c.name.trim().toLowerCase() == normalized) return c;
+    }
+    return null;
+  }
+
+  List<String> _buildLoyaltyLines({
+    required SaleState saleState,
+    required Map<int, int> currentAvailableByProduct,
+    required Map<int, ({int goal, String? reward})> loyaltyConfigByProduct,
+    required bool isPedido,
+    Map<int, int> appliedGifts = const {},
+  }) {
+    if (isPedido || loyaltyConfigByProduct.isEmpty) return const [];
+    final lines = <String>[];
+    for (final item in saleState.cartItems.values) {
+      final cfg = loyaltyConfigByProduct[item.productId];
+      if (cfg == null) continue;
+      final before = currentAvailableByProduct[item.productId] ?? 0;
+      final gifts = appliedGifts[item.productId] ?? 0;
+      final after = (before + item.quantity - (gifts * cfg.goal)).clamp(0, 99999);
+      final rewardText = cfg.reward?.isNotEmpty == true ? ' (${cfg.reward})' : '';
+      if (gifts > 0) {
+        lines.add('${item.productName}: +$gifts regalo incluido$rewardText · Quedan $after / ${cfg.goal}');
+      } else if (after >= cfg.goal) {
+        lines.add('${item.productName}: $after / ${cfg.goal} · ¡Regalo disponible!$rewardText');
+      } else {
+        lines.add('${item.productName}: $before + ${item.quantity} = $after / ${cfg.goal}');
+      }
+    }
+    return lines;
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final saleState = ref.read(saleProvider);
@@ -102,16 +146,64 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
       _ => total,
     };
 
+    final customers = ref.read(customerProvider);
+    final resolvedCustomer = _resolvedCustomer(customers);
+    final productsById = ref.read(productProvider).productsById;
+    final loyaltyConfig = <int, ({int goal, String? reward})>{
+      for (final item in saleState.cartItems.values)
+        if ((productsById[item.productId]?.loyaltyGoal ?? 0) >= 2)
+          item.productId: (
+            goal: productsById[item.productId]!.loyaltyGoal!,
+            reward: productsById[item.productId]!.loyaltyReward,
+          ),
+    };
+    List<String> loyaltyLines = const [];
+    final loyaltyGifts = <({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})>[];
+    if (resolvedCustomer != null && loyaltyConfig.isNotEmpty && _status != 'Pedido') {
+      final cards = await ref.read(customerProvider.notifier).getCustomerLoyalty(resolvedCustomer);
+      final beforeMap = {for (final c in cards) c.productId: c.availableUnits};
+      final clampedGifts = <int, int>{};
+      for (final item in saleState.cartItems.values) {
+        final cfg = loyaltyConfig[item.productId];
+        if (cfg == null) continue;
+        final requested = _appliedGiftsByProduct[item.productId] ?? 0;
+        if (requested <= 0) continue;
+        final maxByStamps = ((beforeMap[item.productId] ?? 0) + item.quantity) ~/ cfg.goal;
+        final stock = productsById[item.productId]?.stock ?? item.maxStock;
+        final maxByStock = (stock - item.quantity).clamp(0, 999);
+        final maxAllowed = maxByStamps < maxByStock ? maxByStamps : maxByStock;
+        final applied = requested.clamp(0, maxAllowed);
+        if (applied > 0) {
+          clampedGifts[item.productId] = applied;
+          loyaltyGifts.add((
+            productId: item.productId,
+            productName: item.productName,
+            giftQty: applied,
+            unitsRedeemed: applied * cfg.goal,
+            rewardNote: cfg.reward,
+          ));
+        }
+      }
+      loyaltyLines = _buildLoyaltyLines(
+        saleState: saleState,
+        currentAvailableByProduct: beforeMap,
+        loyaltyConfigByProduct: loyaltyConfig,
+        isPedido: false,
+        appliedGifts: clampedGifts,
+      );
+    }
+
     setState(() => _isSubmitting = true);
     final clientRaw = _customerController.text.trim();
     final createdSale = await ref.read(saleProvider.notifier).completeSale(
-          customerId: _selectedCustomerId,
+          customerId: resolvedCustomer?.id ?? _selectedCustomerId,
           customerName: clientRaw.isEmpty ? 'Cliente general' : clientRaw,
           paymentMethod: _paymentMode == 'Pendiente' ? 'Pendiente' : _paymentMethod,
           status: _status,
           extraProfit: extraProfit,
           initialPaidAmount: paidNow,
           notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+          loyaltyGifts: loyaltyGifts,
         );
 
     if (!mounted) return;
@@ -122,7 +214,6 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
       final settings = ref.read(settingsProvider);
       Navigator.pop(context);
       widget.onSaleCompleted();
-      syncAppNotifications(ref);
       if (rootContext.mounted) {
         await SaleTicketReceiptSheet.show(
           context: rootContext,
@@ -130,6 +221,7 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
           currencyFormatter: widget.currencyFormatter,
           businessName: settings.businessName,
           businessLogoPath: settings.businessLogoPath,
+          loyaltyLines: loyaltyLines,
         );
       }
     } else {
@@ -498,6 +590,117 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
             ],
           ],
           const SizedBox(height: AppSpacing.md),
+          Builder(
+            builder: (ctx) {
+              final resolved = _resolvedCustomer(ref.watch(customerProvider));
+              final productsById = ref.watch(productProvider).productsById;
+              final loyaltyConfig = <int, ({int goal, String? reward})>{
+                for (final item in saleState.cartItems.values)
+                  if ((productsById[item.productId]?.loyaltyGoal ?? 0) >= 2)
+                    item.productId: (
+                      goal: productsById[item.productId]!.loyaltyGoal!,
+                      reward: productsById[item.productId]!.loyaltyReward,
+                    ),
+              };
+              if (resolved == null || loyaltyConfig.isEmpty || _status == 'Pedido') {
+                return const SizedBox.shrink();
+              }
+              return FutureBuilder<List<CustomerLoyaltyProgress>>(
+                future: ref.read(customerProvider.notifier).getCustomerLoyalty(resolved),
+                builder: (_, snap) {
+                  if (!snap.hasData) return const SizedBox.shrink();
+                  final beforeMap = {for (final c in snap.data!) c.productId: c.availableUnits};
+                  final lines = _buildLoyaltyLines(
+                    saleState: saleState,
+                    currentAvailableByProduct: beforeMap,
+                    loyaltyConfigByProduct: loyaltyConfig,
+                    isPedido: false,
+                  );
+                  if (lines.isEmpty) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: AppColor.navActiveBg(ctx),
+                      borderRadius: AppSpacing.borderSmall,
+                      border: Border.all(color: AppColor.navActiveBorder(ctx)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Tarjeta de lealtad · ${resolved.name}',
+                          style: ctx.textTheme.labelMedium?.copyWith(
+                            color: ctx.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        for (final item in saleState.cartItems.values)
+                          if (loyaltyConfig.containsKey(item.productId))
+                            Builder(
+                              builder: (_) {
+                                final cfg = loyaltyConfig[item.productId]!;
+                                final before = beforeMap[item.productId] ?? 0;
+                                final totalStamps = before + item.quantity;
+                                final maxByStamps = totalStamps ~/ cfg.goal;
+                                final stock = productsById[item.productId]?.stock ?? item.maxStock;
+                                final maxByStock = (stock - item.quantity).clamp(0, 999);
+                                final maxAllowed = maxByStamps < maxByStock ? maxByStamps : maxByStock;
+                                final selectedGifts = (_appliedGiftsByProduct[item.productId] ?? 0).clamp(0, maxAllowed);
+                                final remaining = (totalStamps - (selectedGifts * cfg.goal)).clamp(0, 99999);
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              selectedGifts > 0
+                                                  ? '${item.productName}: +$selectedGifts regalo gratis · quedan $remaining / ${cfg.goal}'
+                                                  : '${item.productName}: $before + ${item.quantity} = $totalStamps / ${cfg.goal}',
+                                              style: ctx.textTheme.bodySmall?.copyWith(color: ctx.colorScheme.onSurface),
+                                            ),
+                                            if (maxByStamps > 0 && maxByStock <= 0)
+                                              Text(
+                                                'Sin stock extra para agregar el regalo',
+                                                style: ctx.textTheme.labelSmall?.copyWith(color: ctx.colorScheme.error),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (maxAllowed > 0)
+                                        TextButton(
+                                          style: TextButton.styleFrom(
+                                            visualDensity: VisualDensity.compact,
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          ),
+                                          onPressed: () {
+                                            setState(() {
+                                              final next = selectedGifts < maxAllowed ? selectedGifts + 1 : 0;
+                                              _appliedGiftsByProduct[item.productId] = next;
+                                            });
+                                          },
+                                          child: Text(
+                                            selectedGifts > 0
+                                                ? (selectedGifts < maxAllowed ? '+1 regalo ($selectedGifts)' : 'Quitar ($selectedGifts)')
+                                                : 'Incluir regalo',
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
           Text('Ganancia extra (opcional)', style: context.textTheme.labelMedium),
           const SizedBox(height: AppSpacing.xxs),
           TextFieldFormat(

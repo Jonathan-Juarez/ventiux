@@ -15,6 +15,8 @@ class ProductDto {
   final String? imagePath;
   final int? bundleQuantity;
   final double? bundlePrice;
+  final int? loyaltyGoal;
+  final String? loyaltyReward;
   final bool isActive;
 
   const ProductDto({
@@ -31,6 +33,8 @@ class ProductDto {
     this.imagePath,
     this.bundleQuantity,
     this.bundlePrice,
+    this.loyaltyGoal,
+    this.loyaltyReward,
     this.isActive = true,
   });
 
@@ -49,6 +53,8 @@ class ProductDto {
       imagePath: map['image_path'] as String?,
       bundleQuantity: (map['bundle_quantity'] as num?)?.toInt(),
       bundlePrice: (map['bundle_price'] as num?)?.toDouble(),
+      loyaltyGoal: (map['loyalty_goal'] as num?)?.toInt(),
+      loyaltyReward: map['loyalty_reward'] as String?,
       isActive: (map['is_active'] as int?) == 1,
     );
   }
@@ -68,6 +74,8 @@ class ProductDto {
       imagePath: entity.imagePath,
       bundleQuantity: entity.bundleQuantity,
       bundlePrice: entity.bundlePrice,
+      loyaltyGoal: entity.loyaltyGoal,
+      loyaltyReward: entity.loyaltyReward,
       isActive: entity.isActive,
     );
   }
@@ -86,6 +94,8 @@ class ProductDto {
         'image_path': imagePath,
         'bundle_quantity': bundleQuantity,
         'bundle_price': bundlePrice,
+        'loyalty_goal': loyaltyGoal,
+        'loyalty_reward': loyaltyReward,
         'is_active': isActive ? 1 : 0,
       };
 
@@ -103,6 +113,8 @@ class ProductDto {
         imagePath: imagePath,
         bundleQuantity: bundleQuantity,
         bundlePrice: bundlePrice,
+        loyaltyGoal: loyaltyGoal,
+        loyaltyReward: loyaltyReward,
         isActive: isActive,
       );
 }

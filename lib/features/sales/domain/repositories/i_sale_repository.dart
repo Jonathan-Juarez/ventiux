@@ -25,6 +25,7 @@ abstract class ISaleRepository {
     required String status,
     String? notes,
     required List<CartItem> items,
+    List<({int productId, String productName, int giftQty, int unitsRedeemed, String? rewardNote})> loyaltyGifts = const [],
   });
   Future<Result<void>> addSalePayment({
     required int saleId,

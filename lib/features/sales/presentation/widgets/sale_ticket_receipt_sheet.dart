@@ -32,6 +32,7 @@ class SaleTicketReceiptSheet {
     required NumberFormat currencyFormatter,
     String businessName = '',
     String businessLogoPath = '',
+    List<String> loyaltyLines = const [],
   }) {
     return showDialog<void>(
       context: context,
@@ -41,6 +42,7 @@ class SaleTicketReceiptSheet {
         currencyFormatter: currencyFormatter,
         businessName: businessName,
         businessLogoPath: businessLogoPath,
+        loyaltyLines: loyaltyLines,
       ),
     );
   }
@@ -51,12 +53,14 @@ class _ThermalTicketDialog extends StatefulWidget {
   final NumberFormat currencyFormatter;
   final String businessName;
   final String businessLogoPath;
+  final List<String> loyaltyLines;
 
   const _ThermalTicketDialog({
     required this.sale,
     required this.currencyFormatter,
     required this.businessName,
     required this.businessLogoPath,
+    this.loyaltyLines = const [],
   });
 
   @override
@@ -556,6 +560,28 @@ class _ThermalTicketDialogState extends State<_ThermalTicketDialog>
                                               ),
                                             ),
                                           ],
+                                        ),
+                                      ),
+                                  ],
+                                  if (widget.loyaltyLines.isNotEmpty) ...[
+                                    const SizedBox(height: AppSpacing.sm),
+                                    const _DashedDivider(color: _inkDivider),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    const Text(
+                                      'Tarjeta de lealtad',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: _inkSuccess,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    for (final line in widget.loyaltyLines)
+                                      Text(
+                                        line,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: _inkPrimary,
                                         ),
                                       ),
                                   ],

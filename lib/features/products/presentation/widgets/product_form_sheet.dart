@@ -43,24 +43,16 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
   late final TextEditingController _stockController;
   late final TextEditingController _bundleQtyController;
   late final TextEditingController _bundlePriceController;
+  late final TextEditingController _loyaltyGoalController;
+  late final TextEditingController _loyaltyRewardController;
   String _initialInvestment = '';
   String _initialStock = '';
   String? _imagePath;
   bool _isSaving = false;
   late bool _showMoreDetails;
 
-  late String _selectedCategory;
-  final _customCategoryController = TextEditingController();
-  static const _newCategoryOption = '__new__';
-  final List<String> _categories = [
-    'Alimentos',
-    'Bebidas',
-    'Postres',
-    'Libros',
-    'Artesanías',
-    'Ropa',
-    'Tecnología',
-  ];
+  late final TextEditingController _categoryController;
+  final _categoryFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -88,15 +80,18 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
     _bundlePriceController = TextEditingController(
       text: p?.bundlePrice != null ? p!.bundlePrice!.toStringAsFixed(2) : '',
     );
-    _selectedCategory = p?.category ?? 'Alimentos';
-    for (final existing in ref.read(productProvider).availableCategories) {
-      if (existing.trim().isNotEmpty && !_categories.contains(existing)) {
-        _categories.add(existing);
-      }
-    }
-    if (!_categories.contains(_selectedCategory)) {
-      _categories.insert(0, _selectedCategory);
-    }
+    _loyaltyGoalController = TextEditingController(
+      text: p?.loyaltyGoal?.toString() ?? '',
+    );
+    _loyaltyRewardController = TextEditingController(
+      text: p?.loyaltyReward ?? '',
+    );
+    _categoryController = TextEditingController(text: p?.category ?? '');
+    _categoryFocusNode.addListener(_onCategoryFocusChanged);
+  }
+
+  void _onCategoryFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -106,9 +101,13 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
     _salePriceController.dispose();
     _investmentController.dispose();
     _stockController.dispose();
-    _customCategoryController.dispose();
+    _categoryFocusNode.removeListener(_onCategoryFocusChanged);
+    _categoryFocusNode.dispose();
+    _categoryController.dispose();
     _bundleQtyController.dispose();
     _bundlePriceController.dispose();
+    _loyaltyGoalController.dispose();
+    _loyaltyRewardController.dispose();
     super.dispose();
   }
 
@@ -155,13 +154,15 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
         bundleQty >= 2 &&
         bundlePrice != null &&
         bundlePrice > 0;
-    final category = _selectedCategory == _newCategoryOption
-        ? _customCategoryController.text.trim()
-        : _selectedCategory;
+    final category = _categoryController.text.trim();
     if (category.isEmpty) {
-      SnackBarFormat().show(context, 'Escribe el nombre de la nueva categoría.', isError: true);
+      SnackBarFormat().show(context, 'Escribe o elige una categoría.', isError: true);
       return;
     }
+    await ref.read(savedCategoriesProvider.notifier).add(category);
+    final loyaltyGoal = int.tryParse(_loyaltyGoalController.text.trim());
+    final hasValidLoyalty = loyaltyGoal != null && loyaltyGoal >= 2;
+    final loyaltyReward = _loyaltyRewardController.text.trim();
     final product = Product(
       id: widget.product?.id,
       name: _nameController.text.trim(),
@@ -176,6 +177,8 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
       imagePath: _imagePath,
       bundleQuantity: hasValidBundle ? bundleQty : null,
       bundlePrice: hasValidBundle ? bundlePrice : null,
+      loyaltyGoal: hasValidLoyalty ? loyaltyGoal : null,
+      loyaltyReward: hasValidLoyalty && loyaltyReward.isNotEmpty ? loyaltyReward : null,
       isActive: widget.product?.isActive ?? true,
     );
 
@@ -328,29 +331,95 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
           ),
           const SizedBox(height: AppSpacing.sm),
           const _FieldLabel(label: 'Categoría', isRequired: true),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedCategory,
-            isExpanded: true,
-            items: [
-              ..._categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))),
-              const DropdownMenuItem(
-                value: _newCategoryOption,
-                child: Text('+ Nueva categoría...'),
-              ),
-            ],
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedCategory = val);
+          Builder(
+            builder: (context) {
+              final saved = ref.watch(savedCategoriesProvider);
+              final typed = _categoryController.text.trim();
+              final query = typed.toLowerCase();
+              final matches = query.isEmpty
+                  ? saved
+                  : saved.where((c) => c.toLowerCase().contains(query)).toList();
+              final exactExists = typed.isEmpty || saved.any((c) => c.toLowerCase() == query);
+              final showSuggestions = _categoryFocusNode.hasFocus && (matches.isNotEmpty || !exactExists);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFieldFormat(
+                    controller: _categoryController,
+                    focusNode: _categoryFocusNode,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      hintText: 'Ej: Alimentos, Papelería',
+                      suffixIcon: typed.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Limpiar categoría',
+                              icon: AppIcon(AppIcons.close, size: 16, color: context.colorScheme.onSurfaceVariant),
+                              onPressed: () => setState(() => _categoryController.clear()),
+                            )
+                          : null,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    validator: (val) => AppValidators.requiredText(val, 'Escribe o elige una categoría'),
+                  ),
+                  if (showSuggestions)
+                    Container(
+                      margin: const EdgeInsets.only(top: AppSpacing.xxs),
+                      constraints: const BoxConstraints(maxHeight: 176),
+                      decoration: BoxDecoration(
+                        color: AppColor.tonalBg(context),
+                        borderRadius: AppSpacing.borderSmall,
+                        border: Border.all(color: AppColor.tonalBorder(context)),
+                      ),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: [
+                          if (!exactExists)
+                            InkWell(
+                              onTap: () async {
+                                await ref.read(savedCategoriesProvider.notifier).add(typed);
+                                if (!mounted) return;
+                                _categoryFocusNode.unfocus();
+                                SnackBarFormat().show(this.context, 'Categoría "$typed" guardada.');
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 10),
+                                child: Text(
+                                  '+ Guardar "$typed"',
+                                  style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.primary),
+                                ),
+                              ),
+                            ),
+                          for (final cat in matches)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() => _categoryController.text = cat);
+                                      _categoryFocusNode.unfocus();
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 10),
+                                      child: Text(cat, style: context.textTheme.bodyMedium),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Eliminar sugerencia',
+                                  icon: AppIcon(AppIcons.delete, size: 16, color: context.colorScheme.error),
+                                  onPressed: () => ref.read(savedCategoriesProvider.notifier).remove(cat),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
             },
           ),
-          if (_selectedCategory == _newCategoryOption) ...[
-            const SizedBox(height: AppSpacing.xs),
-            TextFieldFormat(
-              controller: _customCategoryController,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Ej: Papelería, Cosméticos'),
-              validator: (val) => AppValidators.requiredText(val, 'Escribe el nombre de la categoría'),
-            ),
-          ],
           const SizedBox(height: AppSpacing.sm),
           if (!isEditing)
             InkWell(
@@ -432,6 +501,40 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
                         return qtyFilled ? 'Indica precio' : null;
                       return AppValidators.positiveNumber(trimmed);
                     },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const _FieldLabel(label: 'Tarjeta de lealtad', isRequired: false),
+            Text(
+              'Opcional: define cuántas piezas debe juntar un cliente frecuente para recibir un regalo.',
+              style: context.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFieldFormat(
+                    controller: _loyaltyGoalController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(hintText: 'Meta (ej. 10)'),
+                    validator: (val) {
+                      final trimmed = (val ?? '').trim();
+                      final rewardFilled = _loyaltyRewardController.text.trim().isNotEmpty;
+                      if (trimmed.isEmpty) return rewardFilled ? 'Indica meta' : null;
+                      final parsed = int.tryParse(trimmed);
+                      return parsed == null || parsed < 2 ? 'Mínimo 2' : null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: TextFieldFormat(
+                    controller: _loyaltyRewardController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(hintText: 'Regalo (ej. 1 gratis)'),
                   ),
                 ),
               ],

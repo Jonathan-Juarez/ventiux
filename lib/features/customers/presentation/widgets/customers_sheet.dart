@@ -11,7 +11,10 @@ import '../../../../core/widgets/controls/text_field_format.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../../../core/widgets/overlays/dialog_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
+import '../../../products/presentation/providers/product_riverpod.dart';
 import '../../../sales/domain/entities/sale.dart';
+import '../../../sales/presentation/providers/sale_riverpod.dart';
+import '../../data/sources/customer_local_datasource.dart';
 import '../../domain/entities/customer.dart';
 import '../providers/customer_provider.dart';
 
@@ -93,85 +96,268 @@ class CustomersSheet {
       context: context,
       title: customer.name,
       subtitle: customer.phone?.isNotEmpty == true ? 'Tel: ${customer.phone}' : 'Sin teléfono registrado',
-      builder: (ctx) => Consumer(
-        builder: (context, ref, _) => FutureBuilder<List<Sale>>(
-          future: ref.read(customerProvider.notifier).getCustomerHistory(customer),
-          builder: (context, snap) {
-            if (!snap.hasData) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              );
-            }
-            final sales = snap.data!;
-            if (sales.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Text('Aún no hay tickets registrados para este cliente.', style: context.textTheme.bodyMedium),
-              );
-            }
-            final totalSpent = sales.fold(0.0, (s, e) => s + e.totalAmount);
-            final totalPending = sales.fold(0.0, (s, e) => s + e.pendingBalance);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (_) => _CustomerHistoryBody(
+        customer: customer,
+        currency: _currency,
+        dateFormat: _dateFormat,
+      ),
+    );
+  }
+}
+
+class _CustomerHistoryBody extends ConsumerStatefulWidget {
+  final Customer customer;
+  final NumberFormat currency;
+  final DateFormat dateFormat;
+
+  const _CustomerHistoryBody({
+    required this.customer,
+    required this.currency,
+    required this.dateFormat,
+  });
+
+  @override
+  ConsumerState<_CustomerHistoryBody> createState() => _CustomerHistoryBodyState();
+}
+
+class _CustomerHistoryBodyState extends ConsumerState<_CustomerHistoryBody> {
+  late Future<(List<Sale>, List<CustomerLoyaltyProgress>)> _dataFuture;
+  int? _redeemingProductId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final notifier = ref.read(customerProvider.notifier);
+    _dataFuture = Future.wait([
+      notifier.getCustomerHistory(widget.customer),
+      notifier.getCustomerLoyalty(widget.customer),
+    ]).then((res) => (res[0] as List<Sale>, res[1] as List<CustomerLoyaltyProgress>));
+  }
+
+  Future<void> _redeem(CustomerLoyaltyProgress card) async {
+    if (widget.customer.id == null) return;
+    final product = ref.read(productProvider).productsById[card.productId];
+    if (product == null || product.stock < 1) {
+      SnackBarFormat().show(context, 'No hay stock disponible de "${card.productName}" para entregar el regalo.', isError: true);
+      return;
+    }
+    final confirmed = await DialogFormat.confirm(
+      context: context,
+      title: 'Canjear regalo',
+      message: 'Se creará un ticket de cortesía (\$0.00), se descontará 1 unidad de stock y ${card.goal} sellos de "${card.productName}".',
+      confirmLabel: 'Entregar regalo',
+      cancelLabel: 'Cancelar',
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _redeemingProductId = card.productId);
+    final ok = await ref.read(saleProvider.notifier).redeemLoyaltyGiftTicket(
+          customerId: widget.customer.id!,
+          customerName: widget.customer.name,
+          productId: card.productId,
+          productName: card.productName,
+          unitsRedeemed: card.goal,
+          rewardNote: card.reward,
+        );
+    if (ok) await ref.read(productProvider.notifier).loadProducts();
+    if (!mounted) return;
+    setState(() {
+      _redeemingProductId = null;
+      if (ok) _load();
+    });
+    if (ok) {
+      SnackBarFormat().show(context, 'Regalo registrado (\$0.00) y descontado del stock.');
+    } else {
+      SnackBarFormat().show(context, ref.read(saleProvider).errorMessage ?? 'No se pudo registrar el canje.', isError: true);
+    }
+  }
+
+  Future<void> _undoRedeem(CustomerLoyaltyProgress card) async {
+    if (widget.customer.id == null) return;
+    final confirmed = await DialogFormat.confirm(
+      context: context,
+      title: 'Deshacer último canje',
+      message: 'Se devolverán los sellos del último canje de "${card.productName}".',
+      confirmLabel: 'Deshacer canje',
+      cancelLabel: 'Cancelar',
+      isDanger: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _redeemingProductId = card.productId);
+    final ok = await ref.read(customerProvider.notifier).undoLastRedemption(
+          customerId: widget.customer.id!,
+          productId: card.productId,
+        );
+    if (!mounted) return;
+    setState(() {
+      _redeemingProductId = null;
+      if (ok) _load();
+    });
+    if (ok) {
+      SnackBarFormat().show(context, 'Canje deshecho en "${card.productName}".');
+    } else {
+      SnackBarFormat().show(context, 'No se pudo deshacer el canje.', isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<(List<Sale>, List<CustomerLoyaltyProgress>)>(
+      future: _dataFuture,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        final (sales, loyaltyCards) = snap.data!;
+        if (sales.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Text('Aún no hay tickets registrados para este cliente.', style: context.textTheme.bodyMedium),
+          );
+        }
+        final totalSpent = sales.fold(0.0, (s, e) => s + e.totalAmount);
+        final totalPending = sales.fold(0.0, (s, e) => s + e.pendingBalance);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Row(
+                Expanded(
+                  child: _MiniStat(label: 'Comprado (${sales.length})', value: widget.currency.format(totalSpent)),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _MiniStat(
+                    label: 'Saldo pendiente',
+                    value: widget.currency.format(totalPending),
+                    valueColor: totalPending > 0 ? context.colorScheme.error : context.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            if (loyaltyCards.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text('Tarjeta de lealtad', style: context.textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xs),
+              for (final card in loyaltyCards) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColor.tonalBg(context),
+                    borderRadius: AppSpacing.borderSmall,
+                    border: Border.all(
+                      color: card.canRedeem ? context.colorScheme.primary : AppColor.tonalBorder(context),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(card.productName, style: context.textTheme.labelLarge)),
+                          Text(
+                            '${card.availableUnits} / ${card.goal}',
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: card.canRedeem ? context.colorScheme.primary : context.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (card.reward != null && card.reward!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text('Regalo: ${card.reward}', style: context.textTheme.bodySmall),
+                      ],
+                      const SizedBox(height: 2),
+                      Text(
+                        card.redeemedUnits > 0
+                            ? '${card.boughtUnits} compradas · ${card.redeemedUnits} canjeadas'
+                            : '${card.boughtUnits} compradas',
+                        style: context.textTheme.labelSmall?.copyWith(color: context.colorScheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ClipRRect(
+                        borderRadius: AppSpacing.borderPill,
+                        child: LinearProgressIndicator(
+                          value: card.progressRatio,
+                          minHeight: 6,
+                          backgroundColor: AppColor.tonalBorder(context),
+                        ),
+                      ),
+                      if (card.canRedeem) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        ButtonFormat(
+                          label: card.redeemableCount > 1
+                              ? 'Canjear regalo (${card.redeemableCount} disponibles)'
+                              : 'Canjear regalo',
+                          isLoading: _redeemingProductId == card.productId,
+                          isExpanded: true,
+                          onPressed: _redeemingProductId != null ? null : () => _redeem(card),
+                        ),
+                      ],
+                      if (card.redeemedUnits > 0) ...[
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ButtonFormat(
+                            label: 'Deshacer último canje',
+                            variant: ButtonFormatVariant.text,
+                            onPressed: _redeemingProductId != null ? null : () => _undoRedeem(card),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: AppSpacing.md),
+            for (var i = 0; i < sales.length; i++) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
                   children: [
                     Expanded(
-                      child: _MiniStat(label: 'Comprado (${sales.length})', value: _currency.format(totalSpent)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.dateFormat.format(sales[i].dateTime), style: context.textTheme.labelMedium),
+                          Text(
+                            sales[i].items.map((it) => '${it.quantity}× ${it.productName}').join(', '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: _MiniStat(
-                        label: 'Saldo pendiente',
-                        value: _currency.format(totalPending),
-                        valueColor: totalPending > 0 ? context.colorScheme.error : context.colorScheme.primary,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(widget.currency.format(sales[i].totalAmount), style: context.textTheme.titleSmall),
+                        if (sales[i].isPendingPayment)
+                          Text(
+                            'Debe ${widget.currency.format(sales[i].pendingBalance)}',
+                            style: context.textTheme.labelSmall?.copyWith(color: context.colorScheme.error),
+                          ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                for (var i = 0; i < sales.length; i++) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_dateFormat.format(sales[i].dateTime), style: context.textTheme.labelMedium),
-                              Text(
-                                sales[i].items.map((it) => '${it.quantity}× ${it.productName}').join(', '),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(_currency.format(sales[i].totalAmount), style: context.textTheme.titleSmall),
-                            if (sales[i].isPendingPayment)
-                              Text(
-                                'Debe ${_currency.format(sales[i].pendingBalance)}',
-                                style: context.textTheme.labelSmall?.copyWith(color: context.colorScheme.error),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (i < sales.length - 1) Divider(height: 1, color: AppColor.divider(context)),
-                ],
-              ],
-            );
-          },
-        ),
-      ),
+              ),
+              if (i < sales.length - 1) Divider(height: 1, color: AppColor.divider(context)),
+            ],
+          ],
+        );
+      },
     );
   }
 }

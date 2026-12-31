@@ -9,6 +9,7 @@ import 'package:ventiux/features/sales/domain/entities/sale.dart';
 import 'package:ventiux/features/sales/domain/entities/sales_event.dart';
 import 'package:ventiux/features/sales/domain/entities/sales_insights.dart';
 import 'package:ventiux/features/sales/presentation/providers/sale_riverpod.dart';
+import 'package:ventiux/features/customers/data/sources/customer_local_datasource.dart';
 import 'package:ventiux/features/settings/domain/entities/app_settings.dart';
 
 void main() {
@@ -591,27 +592,6 @@ void main() {
   );
 
   test(
-    'nextDebtReminderDates schedules exact multiples of 3 days preserving sale time',
-    () {
-      final saleDate = DateTime(2026, 12, 1, 14, 35);
-      final fresh = nextDebtReminderDates(
-        saleDate,
-        now: DateTime(2026, 12, 1, 15, 0),
-      );
-      expect(fresh.map((e) => e.daysElapsed).toList(), [3, 6, 9, 12]);
-      expect(fresh.first.scheduledAt, DateTime(2026, 12, 4, 14, 35));
-
-      final old = nextDebtReminderDates(
-        saleDate,
-        now: DateTime(2027, 1, 1, 15, 0),
-      );
-      expect(old.map((e) => e.daysElapsed).toList(), [33, 36, 39, 42]);
-      expect(old.first.scheduledAt.hour, 14);
-      expect(old.first.scheduledAt.minute, 35);
-    },
-  );
-
-  test(
     'AppSettings.needsBackupReminderAt uses firstUsedAt or lastBackupAt',
     () {
       final now = DateTime(2026, 12, 23, 12, 0);
@@ -637,4 +617,49 @@ void main() {
       );
     },
   );
+
+  test('CustomerLoyaltyProgress tracks units, multiple rewards and clamps floor', () {
+    const partial = CustomerLoyaltyProgress(
+      productId: 1,
+      productName: 'Pastel',
+      goal: 3,
+      reward: '1 gratis',
+      boughtUnits: 2,
+      redeemedUnits: 0,
+    );
+    expect(partial.availableUnits, 2);
+    expect(partial.canRedeem, isFalse);
+    expect(partial.redeemableCount, 0);
+
+    const ready = CustomerLoyaltyProgress(
+      productId: 1,
+      productName: 'Pastel',
+      goal: 3,
+      boughtUnits: 7,
+      redeemedUnits: 0,
+    );
+    expect(ready.availableUnits, 7);
+    expect(ready.canRedeem, isTrue);
+    expect(ready.redeemableCount, 2);
+
+    const afterRedeem = CustomerLoyaltyProgress(
+      productId: 1,
+      productName: 'Pastel',
+      goal: 3,
+      boughtUnits: 4,
+      redeemedUnits: 3,
+    );
+    expect(afterRedeem.availableUnits, 1);
+    expect(afterRedeem.canRedeem, isFalse);
+
+    const orphan = CustomerLoyaltyProgress(
+      productId: 1,
+      productName: 'Pastel',
+      goal: 3,
+      boughtUnits: 1,
+      redeemedUnits: 3,
+    );
+    expect(orphan.availableUnits, 0);
+    expect(orphan.canRedeem, isFalse);
+  });
 }

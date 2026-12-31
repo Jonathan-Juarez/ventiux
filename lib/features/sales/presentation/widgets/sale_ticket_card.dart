@@ -16,6 +16,7 @@ class SaleTicketCard extends StatelessWidget {
   final Color? statusColorOverride;
   final bool canDeliver;
   final Map<int, int> stockByProductId;
+  final Map<int, int> loyaltyGoalByProductId;
   final NumberFormat currencyFormatter;
   final VoidCallback onViewReceipt;
   final VoidCallback onRegisterPayment;
@@ -30,6 +31,7 @@ class SaleTicketCard extends StatelessWidget {
     this.statusColorOverride,
     this.canDeliver = true,
     this.stockByProductId = const {},
+    this.loyaltyGoalByProductId = const {},
     required this.currencyFormatter,
     required this.onViewReceipt,
     required this.onRegisterPayment,
@@ -60,6 +62,7 @@ class SaleTicketCard extends StatelessWidget {
         sale: sale,
         canDeliver: canDeliver,
         stockByProductId: stockByProductId,
+        loyaltyGoalByProductId: loyaltyGoalByProductId,
         currencyFormatter: currencyFormatter,
         onViewReceipt: onViewReceipt,
         onRegisterPayment: onRegisterPayment,
