@@ -199,6 +199,8 @@ abstract class SaleState with _$SaleState {
   double get totalTransfer => _sumByMethod('transferencia');
   double get totalGrossSales =>
       salesHistory.fold(0.0, (sum, s) => sum + s.totalAmount);
+  double get totalExtraProfit =>
+      salesHistory.fold(0.0, (sum, s) => sum + s.extraProfit);
   double get totalProductCost =>
       salesHistory.fold(0.0, (sum, s) => sum + s.costOfGoodsSold);
   double get totalManualExpenses => selectedEvent?.totalExpenses ?? 0.0;
@@ -507,17 +509,20 @@ class SaleNotifier extends Notifier<SaleState> {
     required String customerName,
     required String paymentMethod,
     String status = 'Entregado',
+    double extraProfit = 0.0,
     double? initialPaidAmount,
     String? notes,
   }) async {
     if (state.cartItems.isEmpty) return null;
+    final safeExtra = extraProfit > 0 ? extraProfit : 0.0;
     final result = await ref.read(registerSaleUseCaseProvider)(
       eventId: state.selectedEvent?.id,
       customerId: customerId,
       customerName: customerName,
-      totalAmount: state.totalAmount,
+      totalAmount: state.totalAmount + safeExtra,
       discountAmount: state.totalDiscountAmount,
       discountSummary: state.discountSummary,
+      extraProfit: safeExtra,
       initialPaidAmount: initialPaidAmount,
       paymentMethod: paymentMethod,
       status: status,
@@ -568,6 +573,7 @@ class SaleNotifier extends Notifier<SaleState> {
     required double totalAmount,
     required double discountAmount,
     String? discountSummary,
+    double extraProfit = 0.0,
     required List<CartItem> items,
   }) async {
     final result = await ref.read(updateFullSaleUseCaseProvider)(
@@ -579,6 +585,7 @@ class SaleNotifier extends Notifier<SaleState> {
       totalAmount: totalAmount,
       discountAmount: discountAmount,
       discountSummary: discountSummary,
+      extraProfit: extraProfit,
       items: items,
     );
     switch (result) {

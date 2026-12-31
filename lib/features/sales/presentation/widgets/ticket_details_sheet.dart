@@ -69,6 +69,19 @@ class TicketDetailsSheet {
               ),
             ],
           ),
+          if (sale.extraProfit > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Ganancia extra', style: ctx.textTheme.bodySmall),
+                Text(
+                  '+${currencyFormatter.format(sale.extraProfit)}',
+                  style: ctx.textTheme.labelMedium?.copyWith(color: ctx.colorScheme.primary),
+                ),
+              ],
+            ),
+          ],
           if (sale.payments.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Divider(color: AppColor.divider(ctx)),

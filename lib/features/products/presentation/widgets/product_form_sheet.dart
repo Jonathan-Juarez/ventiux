@@ -50,6 +50,8 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
   late bool _showMoreDetails;
 
   late String _selectedCategory;
+  final _customCategoryController = TextEditingController();
+  static const _newCategoryOption = '__new__';
   final List<String> _categories = [
     'Alimentos',
     'Bebidas',
@@ -87,8 +89,14 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
       text: p?.bundlePrice != null ? p!.bundlePrice!.toStringAsFixed(2) : '',
     );
     _selectedCategory = p?.category ?? 'Alimentos';
-    if (!_categories.contains(_selectedCategory))
+    for (final existing in ref.read(productProvider).availableCategories) {
+      if (existing.trim().isNotEmpty && !_categories.contains(existing)) {
+        _categories.add(existing);
+      }
+    }
+    if (!_categories.contains(_selectedCategory)) {
       _categories.insert(0, _selectedCategory);
+    }
   }
 
   @override
@@ -98,6 +106,7 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
     _salePriceController.dispose();
     _investmentController.dispose();
     _stockController.dispose();
+    _customCategoryController.dispose();
     _bundleQtyController.dispose();
     _bundlePriceController.dispose();
     super.dispose();
@@ -146,11 +155,18 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
         bundleQty >= 2 &&
         bundlePrice != null &&
         bundlePrice > 0;
+    final category = _selectedCategory == _newCategoryOption
+        ? _customCategoryController.text.trim()
+        : _selectedCategory;
+    if (category.isEmpty) {
+      SnackBarFormat().show(context, 'Escribe el nombre de la nueva categoría.', isError: true);
+      return;
+    }
     final product = Product(
       id: widget.product?.id,
       name: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
-      category: _selectedCategory,
+      category: category,
       costPrice: costPrice,
       salePrice: double.tryParse(_salePriceController.text.trim()) ?? 0.0,
       stock: stock,
@@ -315,13 +331,26 @@ class _ProductFormBodyState extends ConsumerState<_ProductFormBody> {
           DropdownButtonFormField<String>(
             initialValue: _selectedCategory,
             isExpanded: true,
-            items: _categories
-                .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
-                .toList(),
+            items: [
+              ..._categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))),
+              const DropdownMenuItem(
+                value: _newCategoryOption,
+                child: Text('+ Nueva categoría...'),
+              ),
+            ],
             onChanged: (val) {
               if (val != null) setState(() => _selectedCategory = val);
             },
           ),
+          if (_selectedCategory == _newCategoryOption) ...[
+            const SizedBox(height: AppSpacing.xs),
+            TextFieldFormat(
+              controller: _customCategoryController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(hintText: 'Ej: Papelería, Cosméticos'),
+              validator: (val) => AppValidators.requiredText(val, 'Escribe el nombre de la categoría'),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           if (!isEditing)
             InkWell(

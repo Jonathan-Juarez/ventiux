@@ -48,6 +48,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _customerController;
   late final TextEditingController _notesController;
+  late final TextEditingController _extraProfitController;
   late String _status;
   late final Map<int, CartItem> _items;
   late final Map<int, int> _originalQty;
@@ -59,6 +60,9 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
     final s = widget.sale;
     _customerController = TextEditingController(text: s.customerName ?? '');
     _notesController = TextEditingController(text: s.notes ?? '');
+    _extraProfitController = TextEditingController(
+      text: s.extraProfit > 0 ? s.extraProfit.toStringAsFixed(s.extraProfit % 1 == 0 ? 0 : 2) : '',
+    );
     _status = s.status;
     _originalQty = {for (final i in s.items) i.productId: i.quantity};
     final productsById = ref.read(productProvider).productsById;
@@ -80,7 +84,13 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
   void dispose() {
     _customerController.dispose();
     _notesController.dispose();
+    _extraProfitController.dispose();
     super.dispose();
+  }
+
+  double get _extraProfit {
+    final parsed = double.tryParse(_extraProfitController.text.trim()) ?? 0.0;
+    return parsed > 0 ? parsed : 0.0;
   }
 
   Future<void> _addProductPicker() async {
@@ -124,7 +134,8 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
     final eval = evaluateCartCombos(_items, saleState.activeCombos);
     final eventPct = saleState.selectedEvent?.discountPercent ?? 0.0;
     final eventDiscount = eventPct > 0 ? eval.finalSubtotal * (eventPct / 100.0) : 0.0;
-    final newTotal = (eval.finalSubtotal - eventDiscount).clamp(0.0, double.infinity);
+    final extraProfit = _extraProfit;
+    final newTotal = (eval.finalSubtotal - eventDiscount + extraProfit).clamp(0.0, double.infinity);
     final summary = buildDiscountSummary(
       appliedCombos: eval.appliedCombos,
       appliedBundles: eval.appliedBundles,
@@ -144,6 +155,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
           totalAmount: newTotal,
           discountAmount: eval.comboSavings + eval.bundleSavings + eventDiscount,
           discountSummary: summary,
+          extraProfit: extraProfit,
           items: _items.values.toList(),
         );
 
@@ -163,7 +175,7 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
     final eval = evaluateCartCombos(_items, saleState.activeCombos);
     final eventPct = saleState.selectedEvent?.discountPercent ?? 0.0;
     final eventDiscount = eventPct > 0 ? eval.finalSubtotal * (eventPct / 100.0) : 0.0;
-    final newTotal = (eval.finalSubtotal - eventDiscount).clamp(0.0, double.infinity);
+    final newTotal = (eval.finalSubtotal - eventDiscount + _extraProfit).clamp(0.0, double.infinity);
     final alreadyPaid = widget.sale.totalPaid;
     final refundDiff = alreadyPaid > newTotal ? alreadyPaid - newTotal : 0.0;
     final requiresCustomer = _status == 'Apartado' || widget.sale.isPendingPayment;
@@ -306,6 +318,19 @@ class _EditTicketBodyState extends ConsumerState<_EditTicketBody> {
                 style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.error),
               ),
             ),
+          const SizedBox(height: AppSpacing.md),
+          Text('Ganancia extra (opcional)', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xxs),
+          TextFieldFormat(
+            controller: _extraProfitController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              hintText: 'Ej: 30 (sobreprecio sin editar catálogo)',
+              prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.dollar, size: 18)),
+            ),
+            onChanged: (_) => setState(() {}),
+            validator: (val) => AppValidators.nonNegativeNumber(val, message: 'No puede ser negativo'),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text('Nota (opcional)', style: context.textTheme.labelMedium),
           const SizedBox(height: AppSpacing.xxs),

@@ -612,6 +612,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 grossSales: saleState.totalGrossSales,
                 expenses: saleState.totalExpenses,
                 netProfit: saleState.netProfit,
+                extraProfitTotal: saleState.totalExtraProfit,
                 cashTotal: saleState.totalCash,
                 cardTotal: saleState.totalCard,
                 transferTotal: saleState.totalTransfer,

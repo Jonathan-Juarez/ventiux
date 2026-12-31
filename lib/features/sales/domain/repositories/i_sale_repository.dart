@@ -19,6 +19,7 @@ abstract class ISaleRepository {
     required double totalAmount,
     double discountAmount = 0.0,
     String? discountSummary,
+    double extraProfit = 0.0,
     double? initialPaidAmount,
     required String paymentMethod,
     required String status,
@@ -41,6 +42,7 @@ abstract class ISaleRepository {
     required double totalAmount,
     required double discountAmount,
     String? discountSummary,
+    double extraProfit = 0.0,
     required List<CartItem> items,
   });
   Future<Result<void>> updateSaleStatus(int saleId, String status, {String? paymentMethod});

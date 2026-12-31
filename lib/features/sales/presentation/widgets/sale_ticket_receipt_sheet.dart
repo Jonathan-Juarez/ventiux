@@ -411,6 +411,30 @@ class _ThermalTicketDialogState extends State<_ThermalTicketDialog>
                                       ],
                                     ),
                                   ],
+                                  if (sale.extraProfit > 0) ...[
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text(
+                                          'Ganancia extra',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: _inkPrimary,
+                                          ),
+                                        ),
+                                        Text(
+                                          '+${widget.currencyFormatter.format(sale.extraProfit)}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _inkSuccess,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                   const SizedBox(height: AppSpacing.sm),
                                   const _DashedDivider(color: _inkDivider),
                                   const SizedBox(height: AppSpacing.sm),

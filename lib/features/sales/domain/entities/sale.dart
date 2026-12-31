@@ -55,6 +55,7 @@ class Sale extends Equatable {
   final double totalAmount;
   final double discountAmount;
   final String? discountSummary;
+  final double extraProfit;
   final String paymentMethod;
   final String status;
   final String? notes;
@@ -70,6 +71,7 @@ class Sale extends Equatable {
     required this.totalAmount,
     this.discountAmount = 0.0,
     this.discountSummary,
+    this.extraProfit = 0.0,
     this.paymentMethod = 'Efectivo',
     this.status = 'Entregado',
     this.notes,
@@ -93,5 +95,5 @@ class Sale extends Equatable {
   double get costOfGoodsSold => items.fold(0.0, (sum, i) => sum + (i.quantity * i.unitCost));
 
   @override
-  List<Object?> get props => [id, eventId, customerId, customerName, dateTime, totalAmount, discountAmount, discountSummary, paymentMethod, status, notes, items, payments];
+  List<Object?> get props => [id, eventId, customerId, customerName, dateTime, totalAmount, discountAmount, discountSummary, extraProfit, paymentMethod, status, notes, items, payments];
 }

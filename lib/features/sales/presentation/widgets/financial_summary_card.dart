@@ -11,6 +11,7 @@ class FinancialSummaryCard extends StatelessWidget {
   final double grossSales;
   final double expenses;
   final double netProfit;
+  final double extraProfitTotal;
   final double cashTotal;
   final double cardTotal;
   final double transferTotal;
@@ -28,6 +29,7 @@ class FinancialSummaryCard extends StatelessWidget {
     required this.grossSales,
     required this.expenses,
     required this.netProfit,
+    this.extraProfitTotal = 0.0,
     required this.cashTotal,
     required this.cardTotal,
     required this.transferTotal,
@@ -176,6 +178,13 @@ class FinancialSummaryCard extends StatelessWidget {
                             color: AppColor.white,
                           ),
                         ),
+                        if (extraProfitTotal > 0)
+                          Text(
+                            'Incluye +${currencyFormatter.format(extraProfitTotal)} extra',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, color: whiteMuted),
+                          ),
                       ],
                     ),
                   ),

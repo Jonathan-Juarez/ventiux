@@ -30,6 +30,7 @@ class PdfReportService {
     final productTotals = <String, double>{};
     var totalItemsSold = 0;
     final totalDiscounts = sales.fold<double>(0.0, (sum, s) => sum + s.discountAmount);
+    final totalExtraProfit = sales.fold<double>(0.0, (sum, s) => sum + s.extraProfit);
     final effectiveCollected = collectedTotal > 0 ? collectedTotal : (cashTotal + cardTotal + transferTotal);
 
     for (final sale in sales) {
@@ -146,6 +147,17 @@ class PdfReportService {
                         ],
                       ),
                     ),
+                    if (totalExtraProfit > 0)
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('Ganancia extra', style: const pw.TextStyle(fontSize: 8, color: PdfColors.green100)),
+                            pw.SizedBox(height: 2),
+                            pw.Text('+${_currencyFormat.format(totalExtraProfit)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                          ],
+                        ),
+                      ),
                     if (totalDiscounts > 0)
                       pw.Expanded(
                         child: pw.Column(

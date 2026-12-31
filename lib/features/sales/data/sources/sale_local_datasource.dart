@@ -147,6 +147,7 @@ class SaleLocalDataSource {
     required double totalAmount,
     double discountAmount = 0.0,
     String? discountSummary,
+    double extraProfit = 0.0,
     double? initialPaidAmount,
     required String paymentMethod,
     required String status,
@@ -165,6 +166,7 @@ class SaleLocalDataSource {
           'total_amount': totalAmount,
           'discount_amount': discountAmount,
           'discount_summary': discountSummary,
+          'extra_profit': extraProfit,
           'payment_method': paymentMethod,
           'status': status,
           'notes': notes,
@@ -246,6 +248,7 @@ class SaleLocalDataSource {
     required double totalAmount,
     required double discountAmount,
     String? discountSummary,
+    double extraProfit = 0.0,
     required List<CartItem> items,
   }) async {
     if (items.isEmpty) return const Failure('El ticket debe tener al menos un producto.');
@@ -310,6 +313,7 @@ class SaleLocalDataSource {
             'total_amount': totalAmount,
             'discount_amount': discountAmount,
             'discount_summary': discountSummary,
+            'extra_profit': extraProfit,
           },
           where: 'id = ?',
           whereArgs: [saleId],

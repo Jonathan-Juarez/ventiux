@@ -54,6 +54,7 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
   final _notesController = TextEditingController();
   final _cashReceivedController = TextEditingController();
   final _abonoController = TextEditingController();
+  final _extraProfitController = TextEditingController();
   String _paymentMethod = 'Efectivo';
   String _status = 'Entregado';
   String _paymentMode = 'Contado';
@@ -79,7 +80,13 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
     _notesController.dispose();
     _cashReceivedController.dispose();
     _abonoController.dispose();
+    _extraProfitController.dispose();
     super.dispose();
+  }
+
+  double get _extraProfit {
+    final parsed = double.tryParse(_extraProfitController.text.trim()) ?? 0.0;
+    return parsed > 0 ? parsed : 0.0;
   }
 
   bool get _requiresCustomer => _status != 'Entregado' || _paymentMode != 'Contado';
@@ -87,7 +94,8 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final saleState = ref.read(saleProvider);
-    final total = saleState.totalAmount;
+    final extraProfit = _extraProfit;
+    final total = saleState.totalAmount + extraProfit;
     final paidNow = switch (_paymentMode) {
       'Pendiente' => 0.0,
       'Abono' => double.tryParse(_abonoController.text.trim()) ?? 0.0,
@@ -101,6 +109,7 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
           customerName: clientRaw.isEmpty ? 'Cliente general' : clientRaw,
           paymentMethod: _paymentMode == 'Pendiente' ? 'Pendiente' : _paymentMethod,
           status: _status,
+          extraProfit: extraProfit,
           initialPaidAmount: paidNow,
           notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
         );
@@ -133,7 +142,8 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
   Widget build(BuildContext context) {
     final saleState = ref.watch(saleProvider);
     final items = saleState.cartItems.values.toList();
-    final total = saleState.totalAmount;
+    final extraProfit = _extraProfit;
+    final total = saleState.totalAmount + extraProfit;
     final abonoAmount = _paymentMode == 'Abono' ? (double.tryParse(_abonoController.text.trim()) ?? 0.0) : total;
 
     return Form(
@@ -487,6 +497,19 @@ class _CheckoutSheetBodyState extends ConsumerState<_CheckoutSheetBody> {
               const TransferInfoCard(),
             ],
           ],
+          const SizedBox(height: AppSpacing.md),
+          Text('Ganancia extra (opcional)', style: context.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xxs),
+          TextFieldFormat(
+            controller: _extraProfitController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              hintText: 'Ej: 30 (sobreprecio sin editar catálogo)',
+              prefixIcon: Padding(padding: EdgeInsets.all(12), child: AppIcon(AppIcons.dollar, size: 18)),
+            ),
+            onChanged: (_) => setState(() {}),
+            validator: (val) => AppValidators.nonNegativeNumber(val, message: 'No puede ser negativo'),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text('Nota (opcional)', style: context.textTheme.labelMedium),
           const SizedBox(height: AppSpacing.xxs),

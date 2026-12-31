@@ -89,6 +89,7 @@ class SaleDto {
   final double totalAmount;
   final double discountAmount;
   final String? discountSummary;
+  final double extraProfit;
   final String paymentMethod;
   final String status;
   final String? notes;
@@ -104,6 +105,7 @@ class SaleDto {
     required this.totalAmount,
     this.discountAmount = 0.0,
     this.discountSummary,
+    this.extraProfit = 0.0,
     this.paymentMethod = 'Efectivo',
     this.status = 'Entregado',
     this.notes,
@@ -125,6 +127,7 @@ class SaleDto {
         totalAmount: (map['total_amount'] as num).toDouble(),
         discountAmount: (map['discount_amount'] as num?)?.toDouble() ?? 0.0,
         discountSummary: map['discount_summary'] as String?,
+        extraProfit: (map['extra_profit'] as num?)?.toDouble() ?? 0.0,
         paymentMethod: (map['payment_method'] as String?) ?? 'Efectivo',
         status: (map['status'] as String?) ?? 'Entregado',
         notes: map['notes'] as String?,
@@ -141,6 +144,7 @@ class SaleDto {
         totalAmount: totalAmount,
         discountAmount: discountAmount,
         discountSummary: discountSummary,
+        extraProfit: extraProfit,
         paymentMethod: paymentMethod,
         status: status,
         notes: notes,

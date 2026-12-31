@@ -63,6 +63,7 @@ class RegisterSaleUseCase {
     required double totalAmount,
     double discountAmount = 0.0,
     String? discountSummary,
+    double extraProfit = 0.0,
     double? initialPaidAmount,
     required String paymentMethod,
     required String status,
@@ -76,6 +77,7 @@ class RegisterSaleUseCase {
         totalAmount: totalAmount,
         discountAmount: discountAmount,
         discountSummary: discountSummary,
+        extraProfit: extraProfit,
         initialPaidAmount: initialPaidAmount,
         paymentMethod: paymentMethod,
         status: status,
@@ -115,6 +117,7 @@ class UpdateFullSaleUseCase {
     required double totalAmount,
     required double discountAmount,
     String? discountSummary,
+    double extraProfit = 0.0,
     required List<CartItem> items,
   }) =>
       _repository.updateFullSale(
@@ -126,6 +129,7 @@ class UpdateFullSaleUseCase {
         totalAmount: totalAmount,
         discountAmount: discountAmount,
         discountSummary: discountSummary,
+        extraProfit: extraProfit,
         items: items,
       );
 }
