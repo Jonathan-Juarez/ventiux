@@ -120,7 +120,59 @@ abstract final class AppColor {
   static Color navActiveBorder(BuildContext context) =>
       accent(context).withValues(alpha: context.isDark ? 0.30 : 0.24);
 
-  static Color navActiveFg(BuildContext context) => accent(context);
+  static Color navActiveFg(BuildContext context) => context.colorScheme.onSurface;
+
+  // Burbuja cristalina neutra 3D para navegación activa con fallback tonal en modo ligero
+  static BoxDecoration navActiveDecoration(BuildContext context, {required bool glassEnabled}) {
+    final isDark = context.isDark;
+    if (!glassEnabled) {
+      return BoxDecoration(
+        color: context.colorScheme.onSurface.withValues(alpha: isDark ? 0.12 : 0.07),
+        borderRadius: AppSpacing.borderPill,
+        border: Border.all(
+          color: context.colorScheme.onSurface.withValues(alpha: isDark ? 0.18 : 0.12),
+        ),
+      );
+    }
+    if (isDark) {
+      return BoxDecoration(
+        borderRadius: AppSpacing.borderPill,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.25, 0.72, 1.0],
+          colors: [
+            Colors.white.withValues(alpha: 0.34),
+            Colors.white.withValues(alpha: 0.10),
+            const Color(0xFF020617).withValues(alpha: 0.20),
+            Colors.white.withValues(alpha: 0.22),
+          ],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+            blurStyle: BlurStyle.outer,
+          ),
+        ],
+      );
+    }
+    return BoxDecoration(
+      borderRadius: AppSpacing.borderPill,
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.5, 1.0],
+        colors: [Color(0xE0FFFFFF), Color(0x9CEAF0F7), Color(0xCCFFFFFF)],
+      ),
+      border: Border.all(color: const Color(0x1A0F172A)),
+      boxShadow: const [
+        BoxShadow(color: Color(0x140F172A), blurRadius: 8, offset: Offset(0, 2)),
+      ],
+    );
+  }
 
   static Color divider(BuildContext context) =>
       context.colorScheme.onSurface.withValues(alpha: context.isDark ? 0.10 : 0.08);

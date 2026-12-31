@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
 import '../app_icon.dart';
+import 'press_scale.dart';
 
 enum ButtonFormatVariant { primary, secondary, text, danger }
 
@@ -16,6 +17,7 @@ class ButtonFormat extends StatefulWidget {
   final bool isLoading;
   final bool isError;
   final bool isExpanded;
+  final bool isCompact;
 
   const ButtonFormat({
     super.key,
@@ -26,6 +28,7 @@ class ButtonFormat extends StatefulWidget {
     this.isLoading = false,
     this.isError = false,
     this.isExpanded = false,
+    this.isCompact = false,
   });
 
   @override
@@ -85,12 +88,21 @@ class _ButtonFormatState extends State<ButtonFormat> {
                 ),
     );
 
+    final compactPadding = widget.isCompact
+        ? const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6)
+        : null;
+    final compactSize = widget.isCompact ? const Size(0, 36) : null;
     final button = switch (widget.variant) {
       ButtonFormatVariant.primary => ElevatedButton(
           onPressed: effectiveOnPressed,
           style: isSuccess
-              ? ElevatedButton.styleFrom(backgroundColor: AppColor.primaryLight, foregroundColor: AppColor.white)
-              : null,
+              ? ElevatedButton.styleFrom(
+                  backgroundColor: AppColor.primaryLight,
+                  foregroundColor: AppColor.white,
+                  minimumSize: compactSize,
+                  padding: compactPadding,
+                )
+              : (widget.isCompact ? ElevatedButton.styleFrom(minimumSize: compactSize, padding: compactPadding) : null),
           child: content,
         ),
       ButtonFormatVariant.secondary => OutlinedButton(
@@ -100,15 +112,20 @@ class _ButtonFormatState extends State<ButtonFormat> {
                   backgroundColor: AppColor.primaryLight,
                   foregroundColor: AppColor.white,
                   side: BorderSide.none,
+                  minimumSize: compactSize,
+                  padding: compactPadding,
                 )
               : OutlinedButton.styleFrom(
                   backgroundColor: AppColor.tonalBg(context),
                   side: BorderSide(color: AppColor.tonalBorder(context)),
+                  minimumSize: compactSize,
+                  padding: compactPadding,
                 ),
           child: content,
         ),
       ButtonFormatVariant.text => TextButton(
           onPressed: effectiveOnPressed,
+          style: widget.isCompact ? TextButton.styleFrom(minimumSize: compactSize, padding: compactPadding) : null,
           child: content,
         ),
       ButtonFormatVariant.danger => FilledButton(
@@ -116,6 +133,8 @@ class _ButtonFormatState extends State<ButtonFormat> {
           style: FilledButton.styleFrom(
             backgroundColor: context.colorScheme.error,
             foregroundColor: AppColor.white,
+            minimumSize: compactSize,
+            padding: compactPadding,
           ),
           child: content,
         ),
@@ -143,6 +162,6 @@ class _ButtonFormatState extends State<ButtonFormat> {
         child: result,
       );
     }
-    return result;
+    return PressScale(enabled: effectiveOnPressed != null, child: result);
   }
 }

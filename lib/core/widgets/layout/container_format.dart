@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme_controller.dart';
+import '../controls/press_scale.dart';
 
 // Contenedor glass reutilizable sin BackdropFilter para mantener fluidez en listas
 class ContainerFormat extends StatelessWidget {
@@ -33,7 +34,7 @@ class ContainerFormat extends StatelessWidget {
     final radius = borderRadius ?? AppSpacing.borderMedium;
     final content = padding != null ? Padding(padding: padding!, child: child) : child;
 
-    return Container(
+    final card = Container(
       margin: margin,
       clipBehavior: Clip.antiAlias,
       decoration: AppColor.glassDecoration(
@@ -45,9 +46,10 @@ class ContainerFormat extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: onTap != null ? InkWell(borderRadius: radius, onTap: onTap, child: content) : content,
+        child: onTap != null ? InkWell(onTap: onTap, child: content) : content,
       ),
     );
+    return onTap != null ? PressScale(child: card) : card;
   }
 }
 

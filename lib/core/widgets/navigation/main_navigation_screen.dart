@@ -102,20 +102,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: !isWide,
-        body: isWide
-            ? Row(
-                children: [
-                  SideBarFormat(
-                    items: _items,
-                    currentIndex: _currentIndex,
-                    isCollapsed: _isSidebarCollapsed,
-                    onToggleCollapse: () => setState(() => _isSidebarCollapsed = !_isSidebarCollapsed),
-                    onChanged: _selectTab,
-                  ),
-                  Expanded(child: tabView),
-                ],
-              )
-            : tabView,
+        body: Row(
+          children: [
+            if (isWide)
+              SideBarFormat(
+                items: _items,
+                currentIndex: _currentIndex,
+                isCollapsed: _isSidebarCollapsed,
+                onToggleCollapse: () => setState(() => _isSidebarCollapsed = !_isSidebarCollapsed),
+                onChanged: _selectTab,
+              ),
+            Expanded(key: const ValueKey('tabs'), child: tabView),
+          ],
+        ),
         bottomNavigationBar: isWide
             ? null
             : BottomBarFormat(

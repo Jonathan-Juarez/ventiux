@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
 import '../app_icon.dart';
+import 'press_scale.dart';
 
 class AppMoreMenuItem {
   final String value;
@@ -36,34 +37,37 @@ class AppMoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: backgroundColor ?? AppColor.glassBg(context),
-        shape: BoxShape.circle,
-      ),
-      child: PopupMenuButton<String>(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        icon: AppIcon(AppIcons.more, size: 17, color: context.colorScheme.onSurface),
-        onSelected: onSelected,
-        itemBuilder: (ctx) => [
-          for (final item in items)
-            PopupMenuItem(
-              value: item.value,
-              child: Row(
-                children: [
-                  AppIcon(item.icon, size: 16, color: item.isDanger ? ctx.colorScheme.error : null),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    item.label,
-                    style: item.isDanger ? TextStyle(color: ctx.colorScheme.error) : null,
-                  ),
-                ],
+    return PressScale(
+      scale: 0.90,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: backgroundColor ?? AppColor.glassBg(context),
+          shape: BoxShape.circle,
+        ),
+        child: PopupMenuButton<String>(
+          tooltip: tooltip,
+          padding: EdgeInsets.zero,
+          icon: AppIcon(AppIcons.more, size: 17, color: context.colorScheme.onSurface),
+          onSelected: onSelected,
+          itemBuilder: (ctx) => [
+            for (final item in items)
+              PopupMenuItem(
+                value: item.value,
+                child: Row(
+                  children: [
+                    AppIcon(item.icon, size: 16, color: item.isDanger ? ctx.colorScheme.error : null),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      item.label,
+                      style: item.isDanger ? TextStyle(color: ctx.colorScheme.error) : null,
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

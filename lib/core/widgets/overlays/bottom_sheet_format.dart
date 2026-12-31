@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
 import '../app_icon.dart';
+import '../controls/press_scale.dart';
 import '../layout/container_format.dart';
 
 // Hoja inferior glass con altura máxima, cabecera fija y cuerpo desplazable
@@ -10,6 +11,7 @@ class BottomSheetFormat {
     required BuildContext context,
     required String title,
     String? subtitle,
+    Widget? headerAction,
     required WidgetBuilder builder,
   }) {
     // Libera el foco previo para evitar que el teclado reaparezca desde pestañas ocultas
@@ -76,10 +78,14 @@ class BottomSheetFormat {
                                       ],
                                     ),
                                   ),
-                                  IconButton(
-                                    tooltip: 'Cerrar panel',
-                                    icon: const AppIcon(AppIcons.close, size: 20),
-                                    onPressed: () => Navigator.pop(ctx),
+                                  ?headerAction,
+                                  PressScale(
+                                    scale: 0.90,
+                                    child: IconButton(
+                                      tooltip: 'Cerrar panel',
+                                      icon: const AppIcon(AppIcons.close, size: 20),
+                                      onPressed: () => Navigator.pop(ctx),
+                                    ),
                                   ),
                                 ],
                               ),

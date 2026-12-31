@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_theme_controller.dart';
 import '../app_icon.dart';
+import '../controls/press_scale.dart';
 import '../layout/container_format.dart';
 
 class NavItem {
@@ -11,7 +14,7 @@ class NavItem {
 }
 
 // Barra inferior flotante en cápsula glass con indicador activo deslizante
-class BottomBarFormat extends StatelessWidget {
+class BottomBarFormat extends ConsumerWidget {
   final List<NavItem> items;
   final int currentIndex;
   final ValueChanged<int> onChanged;
@@ -24,7 +27,9 @@ class BottomBarFormat extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final glassEnabled = ref.watch(glassBlurProvider);
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
       child: Padding(
@@ -48,30 +53,29 @@ class BottomBarFormat extends StatelessWidget {
                   return Stack(
                     children: [
                       AnimatedPositioned(
-                        duration: const Duration(milliseconds: 280),
+                        duration: disableAnim ? Duration.zero : const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
                         left: currentIndex * itemWidth,
                         top: 0,
                         bottom: 0,
                         width: itemWidth,
                         child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColor.navActiveBg(ctx),
-                            borderRadius: AppSpacing.borderPill,
-                            border: Border.all(
-                              color: AppColor.navActiveBorder(ctx),
-                            ),
-                          ),
+                          decoration: AppColor.navActiveDecoration(ctx, glassEnabled: glassEnabled),
                         ),
                       ),
                       Row(
                         children: [
                           for (var i = 0; i < items.length; i++)
                             Expanded(
-                              child: InkWell(
-                                borderRadius: AppSpacing.borderPill,
-                                onTap: () => onChanged(i),
-                                child: Center(
+                              child: PressScale(
+                                scale: 0.90,
+                                enabled: i != currentIndex,
+                                child: InkWell(
+                                  borderRadius: AppSpacing.borderPill,
+                                  splashColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () => onChanged(i),
+                                  child: Center(
                                   child: isCompact
                                       ? Column(
                                           mainAxisSize: MainAxisSize.min,
@@ -139,6 +143,7 @@ class BottomBarFormat extends StatelessWidget {
                                             ),
                                           ],
                                         ),
+                                  ),
                                 ),
                               ),
                             ),

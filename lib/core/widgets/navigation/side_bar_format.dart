@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/app_color.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_theme_controller.dart';
 import '../app_icon.dart';
+import '../controls/press_scale.dart';
 import '../layout/container_format.dart';
 import 'bottom_bar_format.dart';
 
 // Barra lateral colapsable glass con scroll seguro y cabecera sin desbordamiento
-class SideBarFormat extends StatelessWidget {
+class SideBarFormat extends ConsumerWidget {
   final List<NavItem> items;
   final int currentIndex;
   final ValueChanged<int> onChanged;
@@ -23,7 +26,9 @@ class SideBarFormat extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final glassEnabled = ref.watch(glassBlurProvider);
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     final width = isCollapsed ? 76.0 : 240.0;
 
     return SafeArea(
@@ -38,20 +43,26 @@ class SideBarFormat extends StatelessWidget {
             child: GlassSurface(
               padding: const EdgeInsets.all(AppSpacing.sm),
               borderRadius: AppSpacing.borderLarge,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Al colapsar se centra solo el botón de expansión para evitar overflow
-                    if (isCollapsed)
-                      Center(
-                        child: IconButton(
-                          tooltip: 'Expandir menú',
-                          icon: const AppIcon(AppIcons.sidebar, size: 20),
-                          onPressed: onToggleCollapse,
-                        ),
-                      )
-                    else
-                      Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showExpanded = constraints.maxWidth >= 140;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Al colapsar o durante la transición estrecha se muestra solo el botón de expansión
+                      if (!showExpanded)
+                        Center(
+                          child: PressScale(
+                            scale: 0.90,
+                            child: IconButton(
+                              tooltip: 'Expandir menú',
+                              icon: const AppIcon(AppIcons.sidebar, size: 20),
+                              onPressed: onToggleCollapse,
+                            ),
+                          ),
+                        )
+                      else
+                        Row(
                         children: [
                           Container(
                             width: 38,
@@ -78,10 +89,13 @@ class SideBarFormat extends StatelessWidget {
                               style: context.textTheme.titleMedium,
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Contraer menú',
-                            icon: const AppIcon(AppIcons.sidebar, size: 18),
-                            onPressed: onToggleCollapse,
+                          PressScale(
+                            scale: 0.90,
+                            child: IconButton(
+                              tooltip: 'Contraer menú',
+                              icon: const AppIcon(AppIcons.sidebar, size: 18),
+                              onPressed: onToggleCollapse,
+                            ),
                           ),
                         ],
                       ),
@@ -91,18 +105,14 @@ class SideBarFormat extends StatelessWidget {
                         child: Stack(
                           children: [
                             AnimatedPositioned(
-                              duration: const Duration(milliseconds: 260),
+                              duration: disableAnim ? Duration.zero : const Duration(milliseconds: 280),
                               curve: Curves.easeOutCubic,
                               left: 0,
                               right: 0,
                               top: currentIndex * 52.0,
                               height: 46,
                               child: Container(
-                                decoration: BoxDecoration(
-                                  color: AppColor.navActiveBg(context),
-                                  borderRadius: AppSpacing.borderPill,
-                                  border: Border.all(color: AppColor.navActiveBorder(context)),
-                                ),
+                                decoration: AppColor.navActiveDecoration(context, glassEnabled: glassEnabled),
                               ),
                             ),
                             Column(
@@ -114,13 +124,18 @@ class SideBarFormat extends StatelessWidget {
                                       padding: const EdgeInsets.only(bottom: 6),
                                       child: Tooltip(
                                         message: isCollapsed ? items[i].label : '',
-                                        child: InkWell(
-                                          borderRadius: AppSpacing.borderPill,
-                                          onTap: () => onChanged(i),
-                                          child: Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : AppSpacing.md),
+                                        child: PressScale(
+                                          scale: 0.97,
+                                          enabled: i != currentIndex,
+                                          child: InkWell(
+                                            borderRadius: AppSpacing.borderPill,
+                                            splashColor: Colors.transparent,
+                                            highlightColor: Colors.transparent,
+                                            onTap: () => onChanged(i),
+                                            child: Padding(
+                                            padding: EdgeInsets.symmetric(horizontal: showExpanded ? AppSpacing.md : 0),
                                             child: Row(
-                                              mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+                                              mainAxisAlignment: showExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
                                               children: [
                                                 AppIcon(
                                                   items[i].icon,
@@ -129,7 +144,7 @@ class SideBarFormat extends StatelessWidget {
                                                       ? AppColor.navActiveFg(context)
                                                       : context.colorScheme.onSurfaceVariant,
                                                 ),
-                                                if (!isCollapsed) ...[
+                                                if (showExpanded) ...[
                                                   const SizedBox(width: AppSpacing.sm),
                                                   Expanded(
                                                     child: Text(
@@ -146,6 +161,7 @@ class SideBarFormat extends StatelessWidget {
                                                 ],
                                               ],
                                             ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -158,7 +174,9 @@ class SideBarFormat extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
+                );
+                },
+              ),
             ),
           ),
         ),
