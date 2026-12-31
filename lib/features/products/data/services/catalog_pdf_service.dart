@@ -4,12 +4,13 @@ import 'dart:ui' as ui;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../../core/utils/app_currency.dart';
 import '../../domain/entities/combo.dart';
 import '../../domain/entities/product.dart';
 
 // Genera un PDF de catálogo con productos y combos seleccionados, convirtiendo WebP a PNG para pdf
 class CatalogPdfService {
-  static final _currency = NumberFormat.currency(locale: 'es_MX', symbol: '\$');
+  static final _currency = AppCurrency.formatter;
 
   static Future<pw.MemoryImage?> _loadPdfImage(String? path, {int targetWidth = 360}) async {
     if (path == null || path.isEmpty) return null;

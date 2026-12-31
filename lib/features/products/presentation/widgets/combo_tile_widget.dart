@@ -5,6 +5,7 @@ import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/controls/app_more_menu.dart';
+import '../../../../core/widgets/controls/press_scale.dart';
 import '../../../../core/widgets/layout/container_format.dart';
 import '../../../../core/widgets/overlays/snack_bar_format.dart';
 import '../../domain/entities/combo.dart';
@@ -109,36 +110,29 @@ class ComboTileWidget extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           Divider(height: 8, color: AppColor.divider(context)),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  currencyFormatter.format(combo.salePrice),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.titleSmall?.copyWith(color: context.colorScheme.onSurface),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                !isComplete
-                    ? 'Incompleto'
-                    : (isOrder ? 'Como pedido' : (isOutOfStock ? 'Sin stock' : '$available disp.')),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: !isComplete
-                      ? AppColor.closedDot(context)
-                      : (isOrder
-                          ? AppColor.orderDot(context)
-                          : (isOutOfStock ? AppColor.closedDot(context) : context.colorScheme.onSurfaceVariant)),
-                  fontWeight: (!isComplete || isOrder || isOutOfStock) ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ],
+          Text(
+            currencyFormatter.format(combo.salePrice),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.titleSmall?.copyWith(color: context.colorScheme.onSurface),
+          ),
+          Text(
+            !isComplete
+                ? 'Incompleto'
+                : (isOrder ? 'Como pedido' : (isOutOfStock ? 'Sin stock' : '$available disponible${available == 1 ? '' : 's'}')),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.labelSmall?.copyWith(
+              color: !isComplete
+                  ? AppColor.closedDot(context)
+                  : (isOrder
+                      ? AppColor.orderDot(context)
+                      : (isOutOfStock ? AppColor.closedDot(context) : context.colorScheme.onSurfaceVariant)),
+              fontWeight: (!isComplete || isOrder || isOutOfStock) ? FontWeight.w600 : FontWeight.w400,
+            ),
           ),
           SizedBox(
-            height: 16,
+            height: 16 * MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.8),
             child: savings > 0
                 ? Text(
                     'Descuento ${currencyFormatter.format(savings)}',
@@ -148,29 +142,32 @@ class ComboTileWidget extends StatelessWidget {
                   )
                 : null,
           ),
+          const Spacer(),
           const SizedBox(height: 4),
           if (appliedInCartCount == 0)
-            SizedBox(
-              height: 36,
-              child: Material(
-                color: AppColor.tonalBg(context),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppSpacing.borderPill,
-                  side: BorderSide(color: AppColor.tonalBorder(context)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _handleAddTap(context, isComplete),
-                  child: Center(
-                    child: Text(
-                      !isComplete ? 'No disponible' : (isOutOfStock ? 'Crear pedido' : 'Agregar'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.labelMedium?.copyWith(
-                        color: (isJornadaFinalizada || !isComplete)
-                            ? context.colorScheme.onSurfaceVariant.withValues(alpha: 0.45)
-                            : context.colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
+            PressScale(
+              child: SizedBox(
+                height: 36,
+                child: Material(
+                  color: AppColor.tonalBg(context),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppSpacing.borderPill,
+                    side: BorderSide(color: AppColor.tonalBorder(context)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _handleAddTap(context, isComplete),
+                    child: Center(
+                      child: Text(
+                        !isComplete ? 'No disponible' : (isOutOfStock ? 'Crear pedido' : 'Agregar'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: (isJornadaFinalizada || !isComplete)
+                              ? context.colorScheme.onSurfaceVariant.withValues(alpha: 0.45)
+                              : context.colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -226,14 +223,17 @@ class _ComboStepButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: AppColor.tonalBg(context),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox(width: 36, height: 36, child: Center(child: AppIcon(icon, size: 18, color: color))),
+      child: PressScale(
+        scale: 0.90,
+        child: Material(
+          color: AppColor.tonalBg(context),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox(width: 36, height: 36, child: Center(child: AppIcon(icon, size: 18, color: color))),
+          ),
         ),
       ),
     );

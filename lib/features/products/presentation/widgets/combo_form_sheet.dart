@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/app_currency.dart';
 import '../../../../core/utils/app_validators.dart';
 import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/controls/button_format.dart';
@@ -36,10 +36,7 @@ class _ComboFormBody extends ConsumerStatefulWidget {
 
 class _ComboFormBodyState extends ConsumerState<_ComboFormBody> {
   final _formKey = GlobalKey<FormState>();
-  final _currencyFormatter = NumberFormat.currency(
-    locale: 'es_MX',
-    symbol: '\$',
-  );
+  final _currencyFormatter = AppCurrency.formatter;
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _descController;
@@ -172,10 +169,10 @@ class _ComboFormBodyState extends ConsumerState<_ComboFormBody> {
             controller: _nameController,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
-              hintText: 'Ej: Combo desayuno, Dúo merienda',
+              hintText: 'Ej: Combo desayuno',
             ),
             validator: (val) =>
-                AppValidators.requiredText(val, 'Ingresa el nombre del combo'),
+                AppValidators.requiredText(val, 'Nombre requerido'),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -265,7 +262,7 @@ class _ComboFormBodyState extends ConsumerState<_ComboFormBody> {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Precio del combo (MXN) *',
+            'Precio del combo *',
             style: context.textTheme.labelMedium,
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -282,8 +279,8 @@ class _ComboFormBodyState extends ConsumerState<_ComboFormBody> {
             onChanged: (_) => setState(() {}),
             validator: (val) => AppValidators.positiveNumber(
               val,
-              requiredMessage: 'Ingresa un precio mayor a 0',
-              message: 'Ingresa un precio mayor a 0',
+              requiredMessage: 'Mayor a 0',
+              message: 'Mayor a 0',
             ),
           ),
           if (regular > 0) ...[

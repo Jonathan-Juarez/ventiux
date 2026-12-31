@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/app_currency.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_icon.dart';
+import '../../../../core/widgets/controls/button_format.dart';
+import '../../../../core/widgets/controls/press_scale.dart';
+import '../../../../core/widgets/controls/tonal_pill.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/layout/container_format.dart';
 import '../../../../core/widgets/layout/scaffold_format.dart';
@@ -31,10 +34,7 @@ class InventoryScreen extends ConsumerStatefulWidget {
 
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   final _searchController = TextEditingController();
-  final _currencyFormatter = NumberFormat.currency(
-    locale: 'es_MX',
-    symbol: '\$',
-  );
+  final _currencyFormatter = AppCurrency.formatter;
 
   @override
   void initState() {
@@ -206,32 +206,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Exportar catálogo PDF',
-          onPressed: () => CatalogExportSheet.show(context: context),
-          icon: const AppIcon(AppIcons.pdf, size: 21),
+        PressScale(
+          scale: 0.90,
+          child: IconButton(
+            tooltip: 'Exportar catálogo PDF',
+            onPressed: () => CatalogExportSheet.show(context: context),
+            icon: const AppIcon(AppIcons.pdf, size: 21),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(right: AppSpacing.xs),
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              backgroundColor: AppColor.tonalBg(context),
-              foregroundColor: context.colorScheme.onSurface,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 6,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderPill,
-                side: BorderSide(color: AppColor.tonalBorder(context)),
-              ),
-            ),
-            icon: AppIcon(
-              AppIcons.add,
-              size: 17,
-              color: context.colorScheme.onSurface,
-            ),
-            label: const Text('Producto'),
+          child: ButtonFormat(
+            label: 'Producto',
+            variant: ButtonFormatVariant.secondary,
+            isCompact: true,
+            icon: AppIcon(AppIcons.add, size: 17, color: context.colorScheme.onSurface),
             onPressed: () => ProductFormSheet.show(context: context),
           ),
         ),
@@ -312,7 +301,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.xs),
-                      child: ChoiceChip(
+                      child: AppChoiceChip(
                         label: Text(category),
                         selected: productState.selectedCategory == category,
                         showCheckmark: false,
@@ -376,6 +365,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     (AppSpacing.md * 2) -
                                     (AppSpacing.xs * (columns - 1))) /
                                 columns;
+                            final textScale = MediaQuery.textScalerOf(ctx).scale(1.0).clamp(1.0, 1.8);
                             return GridView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: EdgeInsets.fromLTRB(
@@ -389,7 +379,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     crossAxisCount: columns,
                                     crossAxisSpacing: AppSpacing.xs,
                                     mainAxisSpacing: AppSpacing.xs,
-                                    mainAxisExtent: cardWidth + 136,
+                                    mainAxisExtent: cardWidth + 56 + (104 * textScale),
                                   ),
                               itemCount: productState.products.length,
                               itemBuilder: (ctx, index) {
@@ -406,6 +396,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     context: context,
                                     product: product,
                                     currencyFormatter: _currencyFormatter,
+                                    onEdit: () => ProductFormSheet.show(context: context, product: product),
+                                    onDelete: () => _confirmDeleteProduct(product),
                                   ),
                                   onAdd: () =>
                                       _addProductWithComboNotice(product),
@@ -452,13 +444,14 @@ class _InventorySkeletonList extends StatelessWidget {
                 (AppSpacing.md * 2) -
                 (AppSpacing.xs * (columns - 1))) /
             columns;
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.8);
         return GridView.builder(
           padding: const EdgeInsets.all(AppSpacing.md),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: AppSpacing.xs,
             mainAxisSpacing: AppSpacing.xs,
-            mainAxisExtent: cardWidth + 136,
+            mainAxisExtent: cardWidth + 56 + (104 * textScale),
           ),
           itemCount: 6,
           itemBuilder: (_, _) => ContainerFormat(

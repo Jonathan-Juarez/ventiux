@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/utils/app_currency.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_icon.dart';
@@ -34,7 +35,7 @@ class _CatalogExportBody extends ConsumerStatefulWidget {
 }
 
 class _CatalogExportBodyState extends ConsumerState<_CatalogExportBody> {
-  final _currency = NumberFormat.currency(locale: 'es_MX', symbol: '\$');
+  final _currency = AppCurrency.formatter;
   final Set<int> _selectedProductIds = {};
   final Set<int> _selectedComboIds = {};
   bool _isGenerating = false;

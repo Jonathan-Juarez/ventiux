@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_icon.dart';
+import '../../../../core/widgets/controls/app_more_menu.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../domain/entities/combo.dart';
@@ -15,6 +17,8 @@ class ComboDetailsSheet {
     required Combo combo,
     required Map<int, Product> productsById,
     required NumberFormat currencyFormatter,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
   }) {
     final deckItems = combo.items
         .map((i) {
@@ -25,11 +29,26 @@ class ComboDetailsSheet {
     final available = combo.availableStock(productsById);
     final regularPrice = combo.regularPrice(productsById);
     final savings = combo.savings(productsById);
+    final menu = (onEdit == null && onDelete == null)
+        ? null
+        : AppMoreMenu(
+            tooltip: 'Opciones de combo',
+            onSelected: (val) {
+              Navigator.pop(context);
+              if (val == 'edit') onEdit?.call();
+              if (val == 'delete') onDelete?.call();
+            },
+            items: [
+              if (onEdit != null) const AppMoreMenuItem(value: 'edit', label: 'Editar combo', icon: AppIcons.edit),
+              if (onDelete != null) const AppMoreMenuItem(value: 'delete', label: 'Eliminar combo', icon: AppIcons.delete, isDanger: true),
+            ],
+          );
 
     return BottomSheetFormat.show(
       context: context,
       title: combo.name,
       subtitle: 'Combo · ${combo.items.length} productos',
+      headerAction: menu,
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

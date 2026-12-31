@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_icon.dart';
+import '../../../../core/widgets/controls/app_more_menu.dart';
 import '../../../../core/widgets/display/status_indicator.dart';
 import '../../../../core/widgets/overlays/bottom_sheet_format.dart';
 import '../../domain/entities/product.dart';
@@ -14,14 +15,31 @@ class ProductDetailsSheet {
     required BuildContext context,
     required Product product,
     required NumberFormat currencyFormatter,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
   }) {
     final hasImage = product.imagePath != null && product.imagePath!.isNotEmpty;
     final isOutOfStock = product.stock <= 0;
+    final menu = (onEdit == null && onDelete == null)
+        ? null
+        : AppMoreMenu(
+            tooltip: 'Opciones de producto',
+            onSelected: (val) {
+              Navigator.pop(context);
+              if (val == 'edit') onEdit?.call();
+              if (val == 'delete') onDelete?.call();
+            },
+            items: [
+              if (onEdit != null) const AppMoreMenuItem(value: 'edit', label: 'Editar producto', icon: AppIcons.edit),
+              if (onDelete != null) const AppMoreMenuItem(value: 'delete', label: 'Eliminar producto', icon: AppIcons.delete, isDanger: true),
+            ],
+          );
 
     return BottomSheetFormat.show(
       context: context,
       title: product.name,
       subtitle: product.category,
+      headerAction: menu,
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
