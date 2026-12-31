@@ -46,25 +46,19 @@ Descarga el archivo adecuado desde la [última versión publicada en GitHub Rele
 * Cierre de caja con conteo de efectivo físico al finalizar una jornada, calculando diferencia (`Exacto`, `Sobrante` o `Faltante`) y registrándola en el resumen y en el PDF.
 * **Comparativa de jornadas:** permite elegir cualquier otra jornada para comparar total cobrado, utilidad neta, inversión y gastos, ticket promedio, tickets y unidades vendidas, descuentos otorgados, desglose por método de pago (`Efectivo`, `Tarjeta`, `Transf.`), producto de mayor utilidad y los 3 más vendidos.
 * **Pedidos por surtir:** barra y hoja dedicada que calculan el faltante real por producto comparando pedidos contra stock actual, con botón **Actualizar stock**, etiquetas `Sin stock` / `Faltan X` en cada artículo faltante y bloqueo de **Marcar entregado** hasta contar con inventario suficiente.
-* Cobro flexible con estado de entrega (`Entregado` / `Apartado` / `Pedido`), modo de pago (`Contado`, `Abono` o `Pendiente`) en efectivo, tarjeta o transferencia, y autocompletado de clientes frecuentes.
+* Cobro flexible con estado de entrega (`Entregado` / `Apartado` / `Pedido`), modo de pago (`Contado`, `Abono` o `Pendiente`) en efectivo, tarjeta o transferencia, **ganancia extra** opcional por venta y autocompletado de clientes frecuentes.
 * Calculadora de cambio en efectivo con denominaciones rápidas y datos bancarios visibles al cobrar por transferencia.
 * Seguimiento de apartados y abonos parciales, filtros horizontales de tickets (`Todos`, `Apartados`, `Pedidos`, `Entregados`), cambio rápido a `Entregado`, edición completa de tickets y vista/compartición de recibo.
 * Resumen financiero con total cobrado, desglose por método de pago y barra flotante de carrito con margen dinámico.
 * Registro de gastos manuales (ingredientes o insumos) sumados automáticamente al costo de los productos vendidos para mostrar la utilidad neta real.
 * Exportación de reporte financiero de la jornada a PDF con visor interno antes de compartir o imprimir.
 
-### Notificaciones y recordatorios
-* Centro de notificaciones locales con estado visual diferenciado (`Sin leer` / `Leída`), botón **Leer todo** y borrado al deslizar.
-* Tres recordatorios automáticos programados en la hora local del dispositivo (sin avisos inmediatos al usar la app ni al abrir la campana):
-  * **Respaldo local:** cada 14 días a las 10:00 AM a partir del primer uso con datos reales o del último respaldo exportado.
-  * **Pedidos:** diario a la hora en que se creó el pedido (`Pedido por surtir` si falta stock o `Pedido listo para entregar` cuando ya alcanza) hasta entregarlo o eliminarlo.
-  * **Saldo pendiente:** cada 3 días exactos desde la fecha y hora original del cobro, actualizando el monto tras cada abono hasta liquidar o eliminar el ticket.
-
 ### Ajustes y respaldos
+* Inicio de sesión con Google, **prueba gratuita de 7 días** y gestión de membresía mensual.
 * Datos del negocio (nombre, logo y datos de transferencia) con autoguardado al escribir, reflejados en tickets, cobros y PDFs.
 * **Stock mínimo** global para el aviso previo de productos bajos al crear una nueva jornada.
-* Gestión de clientes frecuentes (nombre y teléfono opcional) con historial de compras y saldo pendiente por cliente.
+* Gestión de clientes frecuentes (nombre y teléfono opcional) con historial de compras, saldo pendiente y **tarjeta de lealtad por producto** (regalo automático al cobrar o ticket de cortesía descontando stock).
 * Cambio de tema (`Sistema` / `Claro` / `Oscuro`) con transición circular y opción de **Efecto vidrio** (modo ligero desactivado por defecto para mayor fluidez en equipos antiguos), ambos con persistencia local.
 * Navegación adaptativa (barra inferior con deslizamiento horizontal entre secciones sin recargar en móvil, y barra lateral colapsable en pantalla ancha) con confirmación de doble toque para salir en pantallas raíz.
-* Exportación e importación de respaldo completo en archivo `.zip` (base de datos e imágenes).
+* **Respaldo automático en la nube** configurable (`Apagado`, `Diario`, `Cada 3 días` o `Semanal`) con restauración automática en instalaciones nuevas, además de exportación e importación local en archivo `.zip`.
 * Guía inicial interactiva de 6 pasos en el primer arranque, disponible en cualquier momento desde Ajustes.

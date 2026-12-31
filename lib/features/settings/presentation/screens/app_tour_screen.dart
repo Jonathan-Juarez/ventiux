@@ -44,7 +44,6 @@ class _TourStep {
   final String description;
   final String? hint;
   final Widget preview;
-  final bool customContainer;
 
   const _TourStep({
     required this.icon,
@@ -52,7 +51,6 @@ class _TourStep {
     required this.description,
     this.hint,
     required this.preview,
-    this.customContainer = false,
   });
 }
 
@@ -90,17 +88,16 @@ class _AppTourScreenState extends State<AppTourScreen> {
       preview: _CloseInteractivePreview(),
     ),
     const _TourStep(
-      icon: AppIcons.bell,
-      title: 'Recordatorios automáticos',
-      description: 'Recibe recordatorios programados en tu hora local: respaldo cada 14 días, pedidos diarios hasta entregarlos y saldos pendientes cada 3 días desde la fecha del cobro.',
-      hint: 'Toca el aviso de ejemplo para marcarlo como leído',
-      preview: _NotificationsInteractivePreview(),
-      customContainer: true,
+      icon: AppIcons.user,
+      title: 'Tarjeta de lealtad',
+      description: 'Define una meta por producto (ej. compra 3, llévate 1 gratis). Al cobrar a un cliente frecuente puedes incluir el regalo al instante: se suma en \$0.00, descuenta stock y reinicia los sellos.',
+      hint: 'Agrega una compra y luego prueba incluir el regalo',
+      preview: _LoyaltyInteractivePreview(),
     ),
     const _TourStep(
       icon: AppIcons.settings,
       title: 'Clientes y respaldos',
-      description: 'Todo funciona sin internet en tu teléfono. Guarda clientes frecuentes con historial, define tu stock mínimo global, cambia de tema y respalda tus datos en un archivo ZIP.',
+      description: 'Guarda clientes frecuentes con historial y configura tu respaldo automático en la nube (diario, cada 3 días o semanal) o exporta un archivo ZIP local.',
       preview: _BackupPreview(),
     ),
   ];
@@ -159,13 +156,10 @@ class _AppTourScreenState extends State<AppTourScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (step.customContainer)
-                            step.preview
-                          else
-                            ContainerFormat(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: step.preview,
-                            ),
+                          ContainerFormat(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: step.preview,
+                          ),
                           if (step.hint != null) ...[
                             const SizedBox(height: AppSpacing.xs),
                             Text(
@@ -610,67 +604,102 @@ class _CloseInteractivePreviewState extends State<_CloseInteractivePreview> {
   }
 }
 
-class _NotificationsInteractivePreview extends StatefulWidget {
-  const _NotificationsInteractivePreview();
+class _LoyaltyInteractivePreview extends StatefulWidget {
+  const _LoyaltyInteractivePreview();
 
   @override
-  State<_NotificationsInteractivePreview> createState() => _NotificationsInteractivePreviewState();
+  State<_LoyaltyInteractivePreview> createState() => _LoyaltyInteractivePreviewState();
 }
 
-class _NotificationsInteractivePreviewState extends State<_NotificationsInteractivePreview> {
-  bool _isRead = false;
+class _LoyaltyInteractivePreviewState extends State<_LoyaltyInteractivePreview> {
+  static const _goal = 3;
+  int _stamps = 2;
+  bool _giftApplied = false;
 
   @override
   Widget build(BuildContext context) {
-    final unread = !_isRead;
-    return ContainerFormat(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      onTap: () => setState(() => _isRead = !_isRead),
-      child: Opacity(
-        opacity: unread ? 1.0 : 0.62,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final canRedeem = _stamps >= _goal;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            AppIcon(
-              AppIcons.package,
-              size: 20,
-              color: unread ? AppColor.orderDot(context) : context.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (unread) ...[
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: context.colorScheme.primary, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                      ],
-                      Expanded(
-                        child: Text(
-                          'Pedido listo para entregar · María',
-                          style: context.textTheme.titleSmall?.copyWith(
-                            fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text('Ya tienes stock suficiente para entregar este pedido.', style: context.textTheme.bodySmall),
-                  const SizedBox(height: 2),
-                  Text(unread ? 'Sin leer · Toca para leer' : 'Leída · Toca para restablecer', style: context.textTheme.labelSmall),
-                ],
+            Text('Galleta · meta $_goal', style: context.textTheme.titleSmall),
+            Text(
+              '$_stamps / $_goal sellos',
+              style: context.textTheme.labelMedium?.copyWith(
+                color: canRedeem ? context.colorScheme.primary : context.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _goal; i++) ...[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i < _stamps ? context.colorScheme.primary : AppColor.tonalBg(context),
+                  border: Border.all(
+                    color: i < _stamps ? context.colorScheme.primary : AppColor.tonalBorder(context),
+                  ),
+                ),
+                child: i < _stamps
+                    ? Icon(Icons.check_rounded, size: 18, color: context.colorScheme.surface)
+                    : null,
+              ),
+              if (i < _goal - 1) const SizedBox(width: AppSpacing.sm),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          _giftApplied
+              ? 'Ticket: 1 Galleta (Regalo) \$0.00 · Stock −1'
+              : canRedeem
+                  ? '¡Meta alcanzada! Lista para incluir regalo.'
+                  : 'Cada pieza pagada suma 1 sello.',
+          textAlign: TextAlign.center,
+          style: context.textTheme.labelSmall?.copyWith(
+            color: _giftApplied || canRedeem ? context.colorScheme.primary : context.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_giftApplied)
+              TonalPill(
+                label: 'Probar de nuevo',
+                onTap: () => setState(() {
+                  _stamps = 2;
+                  _giftApplied = false;
+                }),
+              )
+            else if (canRedeem)
+              TonalPill(
+                label: 'Incluir regalo (\$0.00)',
+                onTap: () => setState(() {
+                  _stamps = 0;
+                  _giftApplied = true;
+                }),
+              )
+            else
+              TonalPill(
+                label: 'Sumar compra (+1)',
+                onTap: () => setState(() => _stamps = (_stamps + 1).clamp(0, _goal)),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -700,8 +729,8 @@ class _BackupPreview extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Respaldo local ZIP', style: context.textTheme.titleSmall),
-                  Text('Recordatorio automático cada 14 días', style: context.textTheme.bodySmall),
+                  Text('Respaldo en la nube y ZIP', style: context.textTheme.titleSmall),
+                  Text('Automático diario, cada 3 días o semanal', style: context.textTheme.bodySmall),
                 ],
               ),
             ),
