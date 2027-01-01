@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Política de Privacidad — Ventiux</title>
+  <link rel="icon" href="ventiux_icon.png" />
+  <style>
+    :root { --bg: #f4f7f4; --card: #ffffff; --text: #0f172a; --muted: #4b5563; --accent: #1b5e20; --border: rgba(15,23,42,.1); }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0c1811; --card: #132018; --text: #eaf0ec; --muted: #a7b5ac; --accent: #66bb6a; --border: rgba(255,255,255,.14); }
+    }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    main { max-width: 720px; margin: 0 auto; padding: 36px 20px; }
+    .top { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; text-decoration: none; color: var(--text); font-weight: 700; }
+    .top img { width: 40px; height: 40px; border-radius: 10px; background: #fff; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 24px; }
+    h1 { margin-top: 0; font-size: 1.6rem; }
+    h2 { margin-top: 20px; font-size: 1.1rem; }
+    p, li { color: var(--muted); }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="top" href="./"><img src="ventiux_icon.png" alt="Logo de Ventiux" /> Ventiux</a>
+    <article class="card">
+      <h1>Política de Privacidad — Ventiux</h1>
+      <p><strong>Última actualización:</strong> 31 de diciembre de 2026</p>
+      <p>Ventiux es una aplicación móvil para el registro de ventas, inventario y reportes locales.</p>
+      <h2>1. Datos que recopilamos</h2>
+      <ul>
+        <li><strong>Cuenta de Google:</strong> al iniciar sesión con Google recibimos únicamente tu <strong>correo electrónico</strong> e identificador de usuario para gestionar tu prueba gratuita de 7 días y tu membresía mensual.</li>
+        <li><strong>Suscripción:</strong> el estado de tu membresía y las fechas de vigencia se almacenan en Supabase. Los pagos se procesan de forma segura a través de <strong>Stripe</strong>; Ventiux nunca almacena datos de tu tarjeta.</li>
+        <li><strong>Datos del negocio:</strong> productos, fotos, clientes y ventas se almacenan localmente en tu dispositivo (SQLite). Cuando activas el respaldo en la nube, una copia privada en formato <code>.zip</code> se guarda asociada únicamente a tu cuenta en Supabase Storage.</li>
+      </ul>
+      <h2>2. Uso y protección de datos</h2>
+      <ul>
+        <li>No vendemos ni compartimos tus datos personales con terceros para publicidad.</li>
+        <li>Todas las comunicaciones se cifran mediante HTTPS/TLS y el acceso a tus respaldos en la nube está restringido exclusivamente a tu cuenta autenticada.</li>
+      </ul>
+      <h2>3. Eliminación de datos</h2>
+      <p>Puedes eliminar tus datos locales desde los ajustes de tu teléfono o solicitar la eliminación de tu cuenta y respaldo en la nube escribiendo a <a href="mailto:jonhyvillatoro4@gmail.com">jonhyvillatoro4@gmail.com</a>.</p>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ventiux — Ventas por jornada, inventario y reportes</title>
+  <link rel="icon" href="ventiux_icon.png" />
+  <style>
+    :root { --bg: #f4f7f4; --card: #ffffff; --text: #0f172a; --muted: #4b5563; --accent: #1b5e20; --border: rgba(15,23,42,.1); }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0c1811; --card: #132018; --text: #eaf0ec; --muted: #a7b5ac; --accent: #66bb6a; --border: rgba(255,255,255,.14); }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
+    .hero { text-align: center; margin-bottom: 32px; }
+    .logo { width: 96px; height: 96px; border-radius: 22px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+    h1 { margin: 16px 0 8px; font-size: 2rem; }
+    .subtitle { margin: 0 auto 20px; max-width: 520px; color: var(--muted); }
+    .btn { display: inline-block; padding: 12px 24px; border-radius: 999px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px 24px; margin-bottom: 20px; }
+    h2 { margin-top: 0; font-size: 1.15rem; }
+    ul { padding-left: 20px; margin: 0; color: var(--muted); }
+    li { margin-bottom: 6px; }
+    footer { text-align: center; color: var(--muted); font-size: .9rem; margin-top: 32px; }
+    footer a { color: var(--accent); text-decoration: none; margin: 0 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <img class="logo" src="ventiux_icon.png" alt="Logo de Ventiux" />
+      <h1>Ventiux</h1>
+      <p class="subtitle">Aplicación móvil para gestionar ventas por jornada, inventario de productos, combos, tarjeta de lealtad y reportes en PDF, con funcionamiento offline y respaldo en la nube.</p>
+      <a class="btn" href="https://github.com/Jonathan-Juarez/ventiux/releases/latest">Descargar para Android</a>
+    </header>
+
+    <section class="card">
+      <h2>¿Qué incluye Ventiux?</h2>
+      <ul>
+        <li>Control de inventario con categorías editables, precios por cantidad y alertas de stock.</li>
+        <li>Combos automáticos al cobrar, soporte para pedidos sin stock y apartados con abonos.</li>
+        <li>Tarjeta de lealtad flexible y cortesías con trazabilidad completa en cada ticket.</li>
+        <li>Cobros en efectivo, tarjeta (con cálculo de comisión) y transferencia con tarjeta bancaria y QR local.</li>
+        <li>Resumen de jornada con ganancia neta real, reportes en PDF y respaldo automático en la nube.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <a href="privacidad.html">Política de privacidad</a> ·
+      <a href="terminos.html">Condiciones del servicio</a>
+      <p>Soporte: <a href="mailto:jonhyvillatoro4@gmail.com">jonhyvillatoro4@gmail.com</a></p>
+    </footer>
+  </main>
+</body>
+</html>
